@@ -118,8 +118,7 @@ class Game:
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
                     is_running = False
-
-                if event.type == pygame.KEYDOWN:
+                elif event.type == pygame.KEYDOWN:
                     inputs.add(event.key)
 
             self.update(inputs, dt)
