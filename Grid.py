@@ -1,4 +1,4 @@
-from Piece import Piece
+from piece import Piece
 from config import GRID_COLS, GRID_ROWS
 
 EMPTY_BLOCK = -1

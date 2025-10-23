@@ -2,11 +2,11 @@ from copy import deepcopy
 import random
 import pygame
 
-from GameState import GameState
-from GameView import GameView
-from Gravity import Gravity
-from Grid import Grid
-from Piece import Piece
+from game_state import GameState
+from game_view import GameView
+from gravity import Gravity
+from grid import Grid
+from piece import Piece
 from shapes import SHAPES
 
 
@@ -103,16 +103,18 @@ class Game:
     def start(self):
         pygame.init()
         pygame.display.set_caption("Tetris")
-        pygame.key.set_repeat(400, 25)
+        pygame.key.set_repeat(400, 10)
         clock = pygame.time.Clock()
 
         self.view.init_display()
+
+        inputs = set()
 
         is_running = True
         while is_running:
             dt = clock.tick(60)
 
-            inputs = set()
+            inputs.clear()
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
                     is_running = False

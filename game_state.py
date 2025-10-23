@@ -1,6 +1,6 @@
-from Gravity import Gravity
-from Grid import Grid
-from Piece import Piece
+from gravity import Gravity
+from grid import Grid
+from piece import Piece
 
 
 class GameState:

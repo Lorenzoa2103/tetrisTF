@@ -1,7 +1,7 @@
 import pygame
 
-from GameState import GameState
-from Grid import EMPTY_BLOCK
+from game_state import GameState
+from grid import EMPTY_BLOCK
 from config import (
     ALPHA_GAME_OVER_OVERLAY,
     BLOCK_SIZE,
