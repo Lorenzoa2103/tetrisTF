@@ -73,26 +73,26 @@ class Game:
 
         return did_move
 
-    def update(self, keys, dt):
+    def update(self, inputs, dt):
         if self.state.is_game_over:
-            if keys[pygame.K_r]:
+            if pygame.K_r in inputs:
                 self.state = self.get_initial_state()
 
             return
 
-        if keys[pygame.K_LEFT]:
+        if pygame.K_LEFT in inputs:
             self.move_piece(-1, 0)
 
-        if keys[pygame.K_RIGHT]:
+        if pygame.K_RIGHT in inputs:
             self.move_piece(1, 0)
 
-        if keys[pygame.K_UP]:
+        if pygame.K_UP in inputs:
             self.rotate_piece()
 
-        if keys[pygame.K_DOWN]:
+        if pygame.K_DOWN in inputs:
             self.move_piece_down()
 
-        if keys[pygame.K_SPACE]:
+        if pygame.K_SPACE in inputs:
             while self.move_piece_down():
                 pass
 
@@ -103,22 +103,24 @@ class Game:
     def start(self):
         pygame.init()
         pygame.display.set_caption("Tetris")
-
-        is_running = True
+        pygame.key.set_repeat(400, 25)
         clock = pygame.time.Clock()
 
         self.view.init_display()
 
+        is_running = True
         while is_running:
             dt = clock.tick(60)
 
+            inputs = set()
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
                     is_running = False
 
-            keys = pygame.key.get_pressed()
+                if event.type == pygame.KEYDOWN:
+                    inputs.add(event.key)
 
-            self.update(keys, dt)
+            self.update(inputs, dt)
             self.view.render(self.state)
 
         pygame.quit()

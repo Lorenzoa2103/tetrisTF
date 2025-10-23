@@ -57,11 +57,41 @@ class GameView:
                 )
                 self.draw_block(color, j * BLOCK_SIZE, i * BLOCK_SIZE)
 
+    def draw_game_over_screen(self):
+        overlay = pygame.Surface((GRID_WIDTH, GRID_HEIGHT))
+        overlay.set_alpha(ALPHA_GAME_OVER_OVERLAY)
+        overlay.fill(COLOR_GAME_OVER_OVERLAY)
+        self.screen.blit(overlay, (0, 0))
+
+        text_surface = self.font.render("Game over", True, COLOR_FONT)
+        text_center = text_surface.get_rect().centerx
+        self.screen.blit(
+            text_surface,
+            (GRID_WIDTH / 2 - text_center, BLOCK_SIZE * 5),
+        )
+
+    def draw_sidebar(self, next_shape_id, score):
+        self.screen.fill(
+            COLOR_SIDEBAR_BORDER, (GRID_WIDTH, 0, SIDEBAR_BORDER, GAME_HEIGHT)
+        )
+
+        self.draw_shape(
+            SHAPES[next_shape_id],
+            next_shape_id,
+            SIDEBAR_CONTENT_X,
+            SIDEBAR_CONTENT_Y,
+        )
+
+        score_surface = self.font.render("Score:", True, COLOR_FONT)
+        self.screen.blit(score_surface, (SIDEBAR_CONTENT_X, BLOCK_SIZE * 5))
+
+        score_surface = self.font.render(f"{score:06}", True, COLOR_FONT)
+        self.screen.blit(score_surface, (SIDEBAR_CONTENT_X, BLOCK_SIZE * 6))
+
     def render(self, state: GameState):
         self.screen.fill(COLOR_BACKGROUND)
 
         self.draw_grid(state.grid)
-
         self.draw_shape(
             state.piece.shape,
             state.piece.shape_id,
@@ -69,34 +99,9 @@ class GameView:
             state.piece.y * BLOCK_SIZE,
         )
 
-        self.draw_shape(
-            SHAPES[state.next_shape_id],
-            state.next_shape_id,
-            SIDEBAR_CONTENT_X,
-            SIDEBAR_CONTENT_Y,
-        )
-
-        self.screen.fill(
-            COLOR_SIDEBAR_BORDER, (GRID_WIDTH, 0, SIDEBAR_BORDER, GAME_HEIGHT)
-        )
-
-        score_surface = self.font.render("Score:", True, COLOR_FONT)
-        self.screen.blit(score_surface, (SIDEBAR_CONTENT_X, BLOCK_SIZE * 5))
-
-        score_surface = self.font.render(f"{state.score:06}", True, COLOR_FONT)
-        self.screen.blit(score_surface, (SIDEBAR_CONTENT_X, BLOCK_SIZE * 6))
+        self.draw_sidebar(next_shape_id=state.next_shape_id, score=state.score)
 
         if state.is_game_over:
-            overlay = pygame.Surface((GRID_WIDTH, GRID_HEIGHT))
-            overlay.set_alpha(ALPHA_GAME_OVER_OVERLAY)
-            overlay.fill(COLOR_GAME_OVER_OVERLAY)
-            self.screen.blit(overlay, (0, 0))
-
-            game_over_surface = self.font.render("Game over", True, COLOR_FONT)
-            game_over_rect = game_over_surface.get_rect()
-            self.screen.blit(
-                game_over_surface,
-                (GRID_WIDTH / 2 - game_over_rect.centerx, BLOCK_SIZE * 5),
-            )
+            self.draw_game_over_screen()
 
         pygame.display.flip()
