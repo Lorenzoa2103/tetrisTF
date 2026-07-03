@@ -1,3 +1,4 @@
+"""Tetromino matrices used for spawning, drawing, and rotation."""
 SHAPES = [
     # I
     [

@@ -2,23 +2,28 @@ from copy import deepcopy
 import random
 import pygame
 
-from game_state import GameState
-from game_view import GameView
-from gravity import Gravity
-from grid import Grid
-from piece import Piece
-from shapes import SHAPES
+from src.game_state import GameState
+from src.game_view import GameView
+from src.gravity import Gravity
+from src.grid import Grid
+from src.piece import Piece
+from src.shapes import SHAPES
 
 
 class Game:
+    """Main controller for input handling, simulation, and state updates."""
+
     def __init__(self):
-        self.state = self.get_initial_state()
+        """Build the initial game state and renderer."""
+        self.state = self.get_initial_state() 
         self.view = GameView()
 
     def get_random_shape_id(self):
+        """Return a random tetromino id."""
         return random.randint(0, len(SHAPES) - 1)
 
     def get_initial_state(self):
+        """Create a fresh board, piece, gravity controller, and preview piece."""
         return GameState(
             grid=Grid(),
             piece=Piece(self.get_random_shape_id()),
@@ -27,6 +32,7 @@ class Game:
         )
 
     def move_piece(self, move_x, move_y):
+        """Try to translate the active piece and apply the move if it fits."""
         piece = self.state.piece
 
         can_move = self.state.grid.can_fit_shape(
@@ -39,6 +45,7 @@ class Game:
         return can_move
 
     def rotate_piece(self):
+        """Try to rotate the active piece in place."""
         piece = self.state.piece
 
         new_shape = piece.rotate()
@@ -50,6 +57,7 @@ class Game:
         return can_rotate
 
     def handle_piece_landing(self):
+        """Lock the current piece, clear lines, and spawn the next piece."""
         state = self.state
         state.grid.lock_piece(state.piece)
 
@@ -65,6 +73,7 @@ class Game:
             state.is_game_over = True
 
     def move_piece_down(self):
+        """Advance the active piece by one row or land it if blocked."""
         self.state.gravity.reset_progress()
 
         did_move = self.move_piece(0, 1)
@@ -74,6 +83,7 @@ class Game:
         return did_move
 
     def update(self, inputs, dt):
+        """Advance one frame using the current input set and elapsed time."""
         if self.state.is_game_over:
             if pygame.K_r in inputs:
                 self.state = self.get_initial_state()
@@ -101,6 +111,7 @@ class Game:
             self.move_piece_down()
 
     def start(self):
+        """Initialize Pygame and run the main event/update/render loop."""
         pygame.init()
         pygame.display.set_caption("Tetris")
         pygame.key.set_repeat(400, 10)

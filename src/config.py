@@ -1,4 +1,8 @@
+"""Central constants for board size, colors, rendering, and gravity tuning."""
+
 import pygame
+
+
 
 
 SHAPE_COLORS = [
@@ -18,14 +22,17 @@ COLOR_BACKGROUND = pygame.Color("#292929")
 COLOR_GAME_OVER_OVERLAY = pygame.Color("#000000")
 ALPHA_GAME_OVER_OVERLAY = 200
 
+
+# Board dimensions.
 GRID_ROWS = 20
 GRID_COLS = 10
 
-
+# Gravity constants.
 GRAVITY_SPEED = 2
 GRAVITY_ACCELERATION = 0.00001
 GRAVITY_THRESHOLD = 1000
 
+# Layout geometry.
 BLOCK_SIZE = 36
 SIDEBAR_BORDER = 20
 SIDEBAR_WIDTH_BLOCKS = 6
