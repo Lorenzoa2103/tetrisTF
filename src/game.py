@@ -1,4 +1,4 @@
-from copy import deepcopy
+import os
 import random
 import pygame
 
@@ -17,6 +17,7 @@ class Game:
         """Build the initial game state and renderer."""
         self.state = self.get_initial_state() 
         self.view = GameView()
+        self.spawn_animation = None
 
     def get_random_shape_id(self):
         """Return a random tetromino id."""
@@ -30,6 +31,41 @@ class Game:
             gravity=Gravity(),
             next_shape_id=self.get_random_shape_id(),
         )
+
+    def start_spawn_animation(self, piece):
+        """Begin the transfer animation for the next active piece."""
+        preview_point = self.view.get_preview_piece_anchor(piece.shape)
+        target_point = self.view.get_spawn_target_anchor(piece)
+
+        self.spawn_animation = {
+            "piece": piece,
+            "shape_id": piece.shape_id,
+            "progress": 0.0,
+            "duration": 650.0,
+            "start_point": preview_point,
+            "target_point": target_point,
+        }
+
+    def complete_spawn_animation(self):
+        """Promote the animated preview piece into the active board piece."""
+        animation = self.spawn_animation
+        if animation is None:
+            return
+
+        state = self.state
+        state.piece = animation["piece"]
+        state.next_shape_id = self.get_random_shape_id()
+        self.spawn_animation = None
+
+    def update_spawn_animation(self, dt):
+        """Advance the current piece-transfer animation."""
+        animation = self.spawn_animation
+        if animation is None:
+            return
+
+        animation["progress"] += dt
+        if animation["progress"] >= animation["duration"]:
+            self.complete_spawn_animation()
 
     def move_piece(self, move_x, move_y):
         """Try to translate the active piece and apply the move if it fits."""
@@ -67,8 +103,7 @@ class Game:
         new_piece = Piece(state.next_shape_id)
 
         if state.grid.can_fit_shape(new_piece.shape, new_piece.x, new_piece.y):
-            state.piece = new_piece
-            state.next_shape_id = self.get_random_shape_id()
+            self.start_spawn_animation(new_piece)
         else:
             state.is_game_over = True
 
@@ -84,8 +119,13 @@ class Game:
 
     def update(self, inputs, dt):
         """Advance one frame using the current input set and elapsed time."""
+        if self.spawn_animation is not None:
+            self.update_spawn_animation(dt)
+            return
+
         if self.state.is_game_over:
             if pygame.K_r in inputs:
+                self.spawn_animation = None
                 self.state = self.get_initial_state()
 
             return
@@ -112,6 +152,7 @@ class Game:
 
     def start(self):
         """Initialize Pygame and run the main event/update/render loop."""
+        os.environ.setdefault("SDL_VIDEO_CENTERED", "1")
         pygame.init()
         pygame.display.set_caption("Tetris")
         pygame.key.set_repeat(400, 10)
@@ -133,6 +174,6 @@ class Game:
                     inputs.add(event.key)
 
             self.update(inputs, dt)
-            self.view.render(self.state)
+            self.view.render(self.state, self.spawn_animation)
 
         pygame.quit()
