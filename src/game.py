@@ -124,7 +124,7 @@ class Game:
             return
 
         if self.state.is_game_over:
-            if pygame.K_r in inputs:
+            if pygame.K_r in inputs or pygame.K_SPACE in inputs:
                 self.spawn_animation = None
                 self.state = self.get_initial_state()
 
@@ -154,7 +154,7 @@ class Game:
         """Initialize Pygame and run the main event/update/render loop."""
         os.environ.setdefault("SDL_VIDEO_CENTERED", "1")
         pygame.init()
-        pygame.display.set_caption("Tetris")
+        pygame.display.set_caption("tetris tecnoFerrari")
         pygame.key.set_repeat(400, 10)
         clock = pygame.time.Clock()
 

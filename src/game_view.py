@@ -51,6 +51,9 @@ ARM_FORE_LENGTH = 104
 ARM_GRIPPER_LENGTH = 14
 TEXT_FILL_COLOR = pygame.Color("#FDFDFD")
 TEXT_OUTLINE_COLOR = pygame.Color("#A4002A")
+GHOST_COLOR = pygame.Color("#FF4D4D")
+GHOST_DOT_RADIUS = 1
+GHOST_DOT_GAP = 4
 
 
 class GameView:
@@ -73,7 +76,7 @@ class GameView:
 
         logo_surface = pygame.Surface((520, 120), pygame.SRCALPHA)
         font = pygame.font.SysFont("Monaco", 72, bold=True)
-        text_surface = font.render("TETRIS", True, COLOR_FONT)
+        text_surface = font.render("TECNOFERRARI", True, COLOR_FONT)
         logo_surface.blit(text_surface, text_surface.get_rect(center=logo_surface.get_rect().center))
         return logo_surface
 
@@ -163,6 +166,56 @@ class GameView:
 
         return point_x, point_y
 
+    def get_ghost_piece_y(self, state):
+        """Return the final landing row for the active piece."""
+        ghost_y = state.piece.y
+
+        while state.grid.can_fit_shape(state.piece.shape, state.piece.x, ghost_y + 1):
+            ghost_y += 1
+
+        return ghost_y
+
+    def draw_dotted_line(self, start_pos, end_pos, dot_radius=GHOST_DOT_RADIUS, gap_length=GHOST_DOT_GAP):
+        """Draw a line segment as separated dots."""
+        distance = hypot(end_pos[0] - start_pos[0], end_pos[1] - start_pos[1])
+        if distance == 0:
+            return
+
+        step = (dot_radius * 2) + gap_length
+        dot_count = int(distance // step) + 1
+
+        for index in range(dot_count):
+            ratio = (index * step) / distance
+            if ratio >= 1.0:
+                break
+
+            center_x = start_pos[0] + (end_pos[0] - start_pos[0]) * ratio
+            center_y = start_pos[1] + (end_pos[1] - start_pos[1]) * ratio
+            pygame.draw.circle(self.screen, GHOST_COLOR, (int(center_x), int(center_y)), dot_radius)
+
+    def draw_ghost_block(self, x, y, block_size=BLOCK_SIZE):
+        """Draw a dashed outline for one block of the ghost piece."""
+        left = x
+        top = y
+        right = x + block_size - 1
+        bottom = y + block_size - 1
+
+        self.draw_dotted_line((left, top), (right, top))
+        self.draw_dotted_line((right, top), (right, bottom))
+        self.draw_dotted_line((right, bottom), (left, bottom))
+        self.draw_dotted_line((left, bottom), (left, top))
+
+    def draw_ghost_shape(self, shape, x, y, block_size=BLOCK_SIZE):
+        """Draw the dashed landing silhouette for the given shape."""
+        for i, row in enumerate(shape):
+            for j, is_solid in enumerate(row):
+                if is_solid:
+                    self.draw_ghost_block(
+                        x + j * block_size,
+                        y + i * block_size,
+                        block_size=block_size,
+                    )
+
     def solve_two_joint_arm(self, target_x, target_y):
         """Solve a two-segment arm so the gripper can point at the target."""
         base_x, base_y = ARM_BASE_POINT
@@ -236,6 +289,10 @@ class GameView:
             text_surface,
             (GRID_WIDTH / 2 - text_center, PLAYFIELD_TOP + BLOCK_SIZE * 5),
         )
+        
+        prompt_surface = self.small_font.render("premi SPAZIO per iniziare", True, COLOR_FONT)
+        prompt_rect = prompt_surface.get_rect(midtop=(GRID_WIDTH / 2, PLAYFIELD_TOP + BLOCK_SIZE * 7))
+        self.screen.blit(prompt_surface, prompt_rect)
 
     def draw_banner(self, next_shape_id, spawn_animation):
         """Draw the title banner, preview box, and robot arm transfer."""
@@ -311,6 +368,12 @@ class GameView:
         self.draw_banner(state.next_shape_id, spawn_animation)
         self.draw_grid(state.grid)
         if spawn_animation is None:
+            ghost_y = self.get_ghost_piece_y(state)
+            self.draw_ghost_shape(
+                state.piece.shape,
+                state.piece.x * BLOCK_SIZE,
+                PLAYFIELD_TOP + ghost_y * BLOCK_SIZE,
+            )
             self.draw_shape(
                 state.piece.shape,
                 state.piece.shape_id,
