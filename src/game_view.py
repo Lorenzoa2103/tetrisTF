@@ -1,5 +1,7 @@
 from math import acos, atan2, cos, hypot, pi, sin
 from pathlib import Path
+import sys
+import os
 
 import pygame
 
@@ -33,7 +35,13 @@ SIDEBAR_CONTENT_Y = PLAYFIELD_TOP + BLOCK_SIZE
 GAME_WIDTH = GRID_WIDTH + SIDEBAR_BORDER + SIDEBAR_WIDTH
 GAME_HEIGHT = PLAYFIELD_TOP + GRID_HEIGHT
 
-ASSETS_DIR = Path(__file__).resolve().parents[1] / "assets"
+if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
+    # When running as a PyInstaller one-file bundle, resources are extracted
+    # to a temporary folder accessible via sys._MEIPASS.
+    ASSETS_DIR = Path(sys._MEIPASS) / "assets"
+else:
+    ASSETS_DIR = Path(__file__).resolve().parents[1] / "assets"
+
 LOGO_PATH = ASSETS_DIR / "tf_logo_1.png"
 
 BANNER_PADDING = BLOCK_SIZE // 2
@@ -68,11 +76,42 @@ class GameView:
 
     def load_logo_surface(self):
         """Load the banner logo PNG, with a text fallback if the asset is absent."""
-        if LOGO_PATH.exists():
-            logo_surface = pygame.image.load(LOGO_PATH.as_posix()).convert_alpha()
+        tried = []
+        # Try the expected asset path first
+        tried.append(LOGO_PATH)
+
+        # When frozen, also try a couple common extraction locations
+        if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
+            tried.append(Path(sys._MEIPASS) / "tf_logo_1.png")
+            tried.append(Path(sys._MEIPASS) / "assets" / "tf_logo_1.png")
+
+        logo_surface = None
+        for p in tried:
+            try:
+                if p.exists():
+                    logo_surface = pygame.image.load(p.as_posix()).convert_alpha()
+                    break
+            except Exception:
+                # try next
+                pass
+
+        if logo_surface is not None:
             target_width = LOGO_BOX.width
             target_height = TOP_PANEL_HEIGHT - 10
             return pygame.transform.smoothscale(logo_surface, (target_width, target_height))
+
+        # Fallback: render text logo
+        # As a last resort, try loading an embedded base64 logo module if present
+        try:
+            from src import _logo_b64
+            import io
+
+            img_bytes = _logo_b64.get_logo_bytes()
+            logo_surface = pygame.image.load(io.BytesIO(img_bytes)).convert_alpha()
+            logo_surface = pygame.transform.smoothscale(logo_surface, (LOGO_BOX.width, TOP_PANEL_HEIGHT - 10))
+            return logo_surface
+        except Exception:
+            pass
 
         logo_surface = pygame.Surface((520, 120), pygame.SRCALPHA)
         font = pygame.font.SysFont("Monaco", 72, bold=True)

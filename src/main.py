@@ -9,5 +9,10 @@ if __package__ is None or __package__ == "":
 from src.game import Game
 
 
-game = Game()
-game.start()
+def main():
+	game = Game()
+	game.start()
+
+
+if __name__ == "__main__":
+	main()
