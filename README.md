@@ -6,19 +6,25 @@
 	<p>Un progetto desktop realizzato in Python e Pygame.</p>
 </div>
 
+## Anteprima
+
+<div align="center">
+	<img src="docs/gameplay.png" alt="Schermata di gioco tetrisTF" width="270">
+	<img src="docs/forklift.png" alt="Baia inferiore con muletto TecnoFerrari" width="270">
+</div>
+
 ## Panoramica
 
-tetrisTF e un gioco ispirato al classico puzzle a tetramini. I pezzi scendono su una griglia, si possono spostare e ruotare, e le righe complete vengono rimosse. L'interfaccia include un'anteprima del pezzo successivo e un braccio robotico animato che lo accompagna nell'area di gioco.
+tetrisTF e un gioco ispirato al classico puzzle a tetramini. I pezzi scendono su una griglia, si possono spostare e ruotare, e le righe complete vengono portate via da un muletto nella baia di carico inferiore. L'interfaccia include l'anteprima del pezzo successivo accompagnata da un braccio pallettizzatore industriale TecnoFerrari, pannello punteggio/righe/livello e legenda dei comandi.
 
 ## Funzionalita
 
-- Griglia di gioco da 10 colonne per 20 righe.
-- Sette forme di tetramino, con rotazione e collisioni.
-- Discesa progressiva dei pezzi e caduta rapida su comando.
-- Indicatore della posizione di atterraggio del pezzo attivo.
-- Anteprima del pezzo successivo e animazione di trasferimento.
-- Conteggio delle righe completate e schermata di fine partita.
-- Logo grafico con immagine incorporata di fallback e resa testuale come ultima risorsa.
+- Griglia di gioco da 10 colonne per 20 righe con spawn centrato dei sette tetramini.
+- Ghost piece traslucido nel colore del pezzo attivo.
+- Braccio pallettizzatore TecnoFerrari con pinza articolata e ciclo non bloccante (presa, arco di trasferimento, rilascio e ritorno a riposo in background).
+- Baia inferiore con fascia di sicurezza giallo-nera e animazione asincrona del muletto (con coda per lotti multipli) che inforca, solleva e porta via le righe completate.
+- Punteggio classico (`100 / 300 / 500 / 800`), contatori di righe e livello, legenda dei comandi nella sidebar e schermata di fine partita.
+- Rendering DPI-aware su Windows con logo TecnoFerrari e fallback incorporato.
 
 ## Requisiti
 
@@ -64,7 +70,8 @@ In VS Code, seleziona l'interprete `.venv` e avvia `src/main.py`, oppure esegui 
 
 ```text
 .
-|-- assets/              # Logo e risorse grafiche
+|-- assets/              # Logo TecnoFerrari
+|-- docs/                # Screenshot di anteprima per il README
 |-- src/
 |   |-- main.py          # Entry point del programma
 |   |-- game.py          # Controller, input e ciclo di gioco

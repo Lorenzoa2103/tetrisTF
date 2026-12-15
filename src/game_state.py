@@ -12,6 +12,8 @@ class GameState:
         """Store the board, active piece, gravity controller, and next piece id."""
         self.is_game_over = False
         self.score = 0
+        self.lines = 0
+        self.level = 1
 
         self.grid = grid
         self.piece = piece

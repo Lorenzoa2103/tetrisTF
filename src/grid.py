@@ -38,18 +38,12 @@ class Grid:
                     self.matrix[i + piece.y][j + piece.x] = piece.shape_id
 
     def clear_complete_lines(self):
-        """Remove filled rows, collapse the board, and return the line count."""
-        cleared_lines = 0 
+        """Remove filled rows, collapse the board, and return the cleared rows."""
+        cleared_rows = [row[:] for row in self.matrix if all(block != EMPTY_BLOCK for block in row)]
+        if not cleared_rows:
+            return []
 
-        #scan the board looking for completely filled lines, meaning every cell is not EMPTY_BLOCK
-        for i in reversed(range(len(self.matrix))):
-            if all(block != EMPTY_BLOCK for block in self.matrix[i]):
-                cleared_lines += 1
-            elif cleared_lines > 0:     #now shifts that row downward by the number of cleared lines below it
-                self.matrix[i + cleared_lines] = self.matrix[i][:]
-
-        #fills the top cleared_lines rows with empty blocks
-        for i in range(cleared_lines):
-            self.matrix[i] = [EMPTY_BLOCK] * GRID_COLS
-
-        return cleared_lines
+        remaining = [row for row in self.matrix if any(block == EMPTY_BLOCK for block in row)]
+        empty_top = [[EMPTY_BLOCK] * GRID_COLS for _ in range(len(cleared_rows))]
+        self.matrix = empty_top + remaining
+        return cleared_rows

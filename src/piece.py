@@ -1,4 +1,3 @@
-import random
 from src.config import GRID_COLS
 from src.shapes import SHAPES
 
@@ -7,10 +6,10 @@ class Piece:
     """Active tetromino plus its board position."""
 
     def __init__(self, shape_id):
-        """Load the selected shape and spawn it at a random valid column."""
+        """Load the selected shape and spawn it centered horizontally."""
         self.shape_id = shape_id
         self.shape = SHAPES[shape_id]
-        self.x = random.randint(0, GRID_COLS - len(self.shape[0])) #spawn in between the valid interval for its width
+        self.x = (GRID_COLS - len(self.shape[0])) // 2
         self.y = 0 
 
     def move(self, move_x, move_y):
