@@ -1,6 +1,24 @@
 """Central constants for board size, colors, rendering, and gravity tuning."""
 
+import ctypes
+import sys
+
 import pygame
+
+# shortcut: system DPI only, per-monitor DPI changes not handled
+UI_SCALE = 1.0
+if sys.platform == "win32":
+    # Without DPI awareness Windows bitmap-stretches the window and it looks blurry.
+    try:
+        ctypes.windll.shcore.SetProcessDpiAwareness(1)
+        UI_SCALE = ctypes.windll.user32.GetDpiForSystem() / 96
+    except (AttributeError, OSError):
+        pass
+
+
+def px(value):
+    """Scale a design-pixel value (designed at 100% DPI) to real screen pixels."""
+    return round(value * UI_SCALE)
 
 
 
@@ -15,7 +33,7 @@ SHAPE_COLORS = [
     pygame.Color("#F44336"),
 ]
 
-COLOR_SIDEBAR_BORDER = pygame.Color("#DDDDDD")
+COLOR_SIDEBAR_BORDER = pygame.Color("#1A1A1A")
 COLOR_EMPTY_BLOCK = pygame.Color("#343434")
 COLOR_FONT = pygame.Color("#FFFFFF")
 COLOR_BACKGROUND = pygame.Color("#292929")
@@ -33,7 +51,7 @@ GRAVITY_ACCELERATION = 0.00001
 GRAVITY_THRESHOLD = 1000
 
 # Layout geometry.
-BLOCK_SIZE = 30
-SIDEBAR_BORDER = 20
+BLOCK_SIZE = px(30)
+SIDEBAR_BORDER = px(20)
 SIDEBAR_WIDTH_BLOCKS = 6
-TOP_PANEL_HEIGHT = BLOCK_SIZE * 3 + 36
+TOP_PANEL_HEIGHT = BLOCK_SIZE * 3 + px(36)

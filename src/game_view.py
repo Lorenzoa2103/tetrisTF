@@ -21,6 +21,7 @@ from src.config import (
     SHAPE_COLORS,
     SIDEBAR_BORDER,
     SIDEBAR_WIDTH_BLOCKS,
+    px,
 )
 from src.shapes import SHAPES
 
@@ -29,8 +30,6 @@ GRID_HEIGHT = GRID_ROWS * BLOCK_SIZE
 PLAYFIELD_TOP = TOP_PANEL_HEIGHT
 
 SIDEBAR_WIDTH = SIDEBAR_WIDTH_BLOCKS * BLOCK_SIZE
-SIDEBAR_CONTENT_X = GRID_WIDTH + SIDEBAR_BORDER + BLOCK_SIZE
-SIDEBAR_CONTENT_Y = PLAYFIELD_TOP + BLOCK_SIZE
 
 GAME_WIDTH = GRID_WIDTH + SIDEBAR_BORDER + SIDEBAR_WIDTH
 GAME_HEIGHT = PLAYFIELD_TOP + GRID_HEIGHT
@@ -45,7 +44,7 @@ else:
 LOGO_PATH = ASSETS_DIR / "tf_logo_1.png"
 
 BANNER_PADDING = BLOCK_SIZE // 2
-LOGO_BOX = pygame.Rect(BANNER_PADDING, BANNER_PADDING, GRID_WIDTH - BANNER_PADDING * 2, TOP_PANEL_HEIGHT - BANNER_PADDING * 2)
+LOGO_WIDTH = px(200)
 PREVIEW_BOX = pygame.Rect(
     GRID_WIDTH + SIDEBAR_BORDER + BANNER_PADDING,
     BANNER_PADDING,
@@ -53,15 +52,22 @@ PREVIEW_BOX = pygame.Rect(
     TOP_PANEL_HEIGHT - BANNER_PADDING * 2,
 )
 
-ARM_BASE_POINT = (GRID_WIDTH * 0.42, TOP_PANEL_HEIGHT * 0.72)
-ARM_UPPER_LENGTH = 112
-ARM_FORE_LENGTH = 104
-ARM_GRIPPER_LENGTH = 14
-TEXT_FILL_COLOR = pygame.Color("#FDFDFD")
-TEXT_OUTLINE_COLOR = pygame.Color("#A4002A")
+ARM_BASE_POINT = (GRID_WIDTH - px(38), TOP_PANEL_HEIGHT - px(6))
+ARM_UPPER_LENGTH = px(130)
+ARM_FORE_LENGTH = px(120)
+ARM_GRIPPER_LENGTH = px(14)
+ACCENT_COLOR = pygame.Color("#A4002A")
 GHOST_COLOR = pygame.Color("#FF4D4D")
-GHOST_DOT_RADIUS = 1
-GHOST_DOT_GAP = 4
+GHOST_DOT_RADIUS = max(1, px(1))
+GHOST_DOT_GAP = px(4)
+
+CONTROLS = [("left", "Sinistra"), ("right", "Destra"), ("up", "Ruota"), ("down", "Giù"), ("SPAZIO", "Caduta")]
+ARROW_POINTS = {
+    "up": ((0, -1), (-1, 1), (1, 1)),
+    "down": ((0, 1), (-1, -1), (1, -1)),
+    "left": ((-1, 0), (1, -1), (1, 1)),
+    "right": ((1, 0), (-1, -1), (-1, 1)),
+}
 
 
 class GameView:
@@ -70,8 +76,8 @@ class GameView:
     def init_display(self):
         """Create the window and font used by the renderer."""
         self.screen = pygame.display.set_mode((GAME_WIDTH, GAME_HEIGHT))
-        self.font = pygame.font.SysFont("Monaco", 32, bold=True)
-        self.small_font = pygame.font.SysFont("Monaco", 18, bold=True)
+        self.font = pygame.font.SysFont("bahnschrift,segoeui,arial", px(34), bold=True)
+        self.small_font = pygame.font.SysFont("bahnschrift,segoeui,arial", px(15), bold=True)
         self.logo_surface = self.load_logo_surface()
 
     def load_logo_surface(self):
@@ -85,6 +91,10 @@ class GameView:
             tried.append(Path(sys._MEIPASS) / "tf_logo_1.png")
             tried.append(Path(sys._MEIPASS) / "assets" / "tf_logo_1.png")
 
+        def fit_logo(surface):
+            cropped = surface.subsurface(surface.get_bounding_rect()).copy()
+            return pygame.transform.smoothscale_by(cropped, LOGO_WIDTH / cropped.get_width())
+
         logo_surface = None
         for p in tried:
             try:
@@ -96,9 +106,7 @@ class GameView:
                 pass
 
         if logo_surface is not None:
-            target_width = LOGO_BOX.width
-            target_height = TOP_PANEL_HEIGHT - 10
-            return pygame.transform.smoothscale(logo_surface, (target_width, target_height))
+            return fit_logo(logo_surface)
 
         # Fallback: render text logo
         # As a last resort, try loading an embedded base64 logo module if present
@@ -108,39 +116,24 @@ class GameView:
 
             img_bytes = _logo_b64.get_logo_bytes()
             logo_surface = pygame.image.load(io.BytesIO(img_bytes)).convert_alpha()
-            logo_surface = pygame.transform.smoothscale(logo_surface, (LOGO_BOX.width, TOP_PANEL_HEIGHT - 10))
-            return logo_surface
+            return fit_logo(logo_surface)
         except Exception:
             pass
 
-        logo_surface = pygame.Surface((520, 120), pygame.SRCALPHA)
-        font = pygame.font.SysFont("Monaco", 72, bold=True)
-        text_surface = font.render("TECNOFERRARI", True, COLOR_FONT)
-        logo_surface.blit(text_surface, text_surface.get_rect(center=logo_surface.get_rect().center))
-        return logo_surface
-
-    def render_outlined_text(self, text, font, fill_color, outline_color, outline_width=2, outline_gap=1):
-        """Render text with a colored outline built from offset blits."""
-        text_surface = font.render(text, True, fill_color)
-        outline_surface = font.render(text, True, outline_color)
-
-        padding = outline_width + outline_gap
-        width = text_surface.get_width() + padding * 2
-        height = text_surface.get_height() + padding * 2
-        surface = pygame.Surface((width, height), pygame.SRCALPHA)
-
-        for offset_x in range(-outline_width, outline_width + 1):
-            for offset_y in range(-outline_width, outline_width + 1):
-                if offset_x == 0 and offset_y == 0:
-                    continue
-                surface.blit(outline_surface, (offset_x + padding, offset_y + padding))
-
-        surface.blit(text_surface, (padding, padding))
-        return surface
+        return self.font.render("TECNOFERRARI", True, COLOR_FONT)
 
     def draw_block(self, color, x, y, block_size=BLOCK_SIZE):
         """Draw one grid-aligned block at pixel coordinates x, y."""
-        self.screen.fill(color, (x, y, block_size - 1, block_size - 1))
+        w = h = block_size - 1
+        if color == COLOR_EMPTY_BLOCK:
+            self.screen.fill(color, (x, y, w, h))
+            return
+
+        c = pygame.Color(color)
+        b = max(2, block_size // 10)
+        self.screen.fill(c.lerp((0, 0, 0), 0.3), (x, y, w, h))
+        self.screen.fill(c.lerp((255, 255, 255), 0.35), (x, y, w - b, h - b))
+        self.screen.fill(c, (x + b, y + b, w - 2 * b, h - 2 * b))
 
     def draw_shape(self, shape, shape_id, x, y, block_size=BLOCK_SIZE):
         """Draw a shape matrix at the given pixel offset."""
@@ -173,7 +166,7 @@ class GameView:
     def get_preview_piece_anchor(self, shape):
         """Return the center point used for the next-piece preview in the banner."""
         preview_inner = PREVIEW_BOX.inflate(-BLOCK_SIZE, -BLOCK_SIZE)
-        return preview_inner.centerx, preview_inner.centery
+        return preview_inner.centerx, preview_inner.centery + px(8)
 
     def get_spawn_target_anchor(self, piece):
         """Return the center point where the active piece should appear on the board."""
@@ -290,19 +283,26 @@ class GameView:
     def draw_robot_arm(self, target_point):
         """Draw the two-joint robot arm in the banner."""
         base_point, elbow_point, hand_point = self.solve_two_joint_arm(*target_point)
+        bx, by = base_point
+        pygame.draw.rect(
+            self.screen,
+            pygame.Color("#3A3A3A"),
+            (bx - px(22), by - px(4), px(44), px(10)),
+            border_radius=px(4),
+        )
 
-        pygame.draw.line(self.screen, pygame.Color("#8E8E8E"), base_point, elbow_point, 12)
-        pygame.draw.line(self.screen, pygame.Color("#BEBEBE"), elbow_point, hand_point, 10)
+        pygame.draw.line(self.screen, pygame.Color("#8E8E8E"), base_point, elbow_point, px(12))
+        pygame.draw.line(self.screen, pygame.Color("#BEBEBE"), elbow_point, hand_point, px(10))
 
-        pygame.draw.circle(self.screen, pygame.Color("#5E5E5E"), (int(base_point[0]), int(base_point[1])), 16)
-        pygame.draw.circle(self.screen, pygame.Color("#7D7D7D"), (int(elbow_point[0]), int(elbow_point[1])), 13)
-        pygame.draw.circle(self.screen, pygame.Color("#D8D8D8"), (int(hand_point[0]), int(hand_point[1])), 9)
+        pygame.draw.circle(self.screen, pygame.Color("#5E5E5E"), (int(base_point[0]), int(base_point[1])), px(16))
+        pygame.draw.circle(self.screen, ACCENT_COLOR, (int(elbow_point[0]), int(elbow_point[1])), px(13))
+        pygame.draw.circle(self.screen, pygame.Color("#D8D8D8"), (int(hand_point[0]), int(hand_point[1])), px(9))
 
         claw_color = pygame.Color("#ECECEC")
-        claw_dx = 12
-        claw_dy = 10
-        pygame.draw.line(self.screen, claw_color, hand_point, (hand_point[0] + claw_dx, hand_point[1] - claw_dy), 4)
-        pygame.draw.line(self.screen, claw_color, hand_point, (hand_point[0] + claw_dx, hand_point[1] + claw_dy), 4)
+        angle = atan2(hand_point[1] - elbow_point[1], hand_point[0] - elbow_point[0])
+        for spread in (-0.7, 0.7):
+            tip = (hand_point[0] + cos(angle + spread) * px(14), hand_point[1] + sin(angle + spread) * px(14))
+            pygame.draw.line(self.screen, claw_color, hand_point, tip, px(4))
 
     def draw_grid(self, grid):
         """Draw all locked cells from the board matrix."""
@@ -333,79 +333,80 @@ class GameView:
         prompt_rect = prompt_surface.get_rect(midtop=(GRID_WIDTH / 2, PLAYFIELD_TOP + BLOCK_SIZE * 7))
         self.screen.blit(prompt_surface, prompt_rect)
 
-    def draw_banner(self, next_shape_id, spawn_animation):
-        """Draw the title banner, preview box, and robot arm transfer."""
+    def draw_banner(self):
+        """Draw the title banner and next-piece preview box."""
         self.screen.fill(pygame.Color("#202020"), (0, 0, GAME_WIDTH, TOP_PANEL_HEIGHT))
-        self.screen.fill(COLOR_SIDEBAR_BORDER, (0, TOP_PANEL_HEIGHT - 4, GAME_WIDTH, 4))
+        self.screen.fill(ACCENT_COLOR, (0, TOP_PANEL_HEIGHT - px(4), GAME_WIDTH, px(4)))
 
-        logo_rect = self.logo_surface.get_rect(midleft=(BANNER_PADDING, TOP_PANEL_HEIGHT / 2))
+        logo_rect = self.logo_surface.get_rect(midleft=(BANNER_PADDING + px(8), TOP_PANEL_HEIGHT / 2))
+        plate = logo_rect.inflate(px(16), px(12))
+        pygame.draw.rect(self.screen, pygame.Color("#F2F2F2"), plate, border_radius=px(10))
         self.screen.blit(self.logo_surface, logo_rect)
 
         preview_border = pygame.Rect(PREVIEW_BOX)
-        pygame.draw.rect(self.screen, pygame.Color("#454545"), preview_border, border_radius=16)
-        pygame.draw.rect(self.screen, pygame.Color("#2A2A2A"), preview_border.inflate(-8, -8), border_radius=14)
+        pygame.draw.rect(self.screen, pygame.Color("#454545"), preview_border, border_radius=px(16))
+        pygame.draw.rect(self.screen, pygame.Color("#2A2A2A"), preview_border.inflate(-px(8), -px(8)), border_radius=px(14))
 
-        label_surface = self.render_outlined_text(
-            "PROSSIMO",
-            self.small_font,
-            TEXT_FILL_COLOR,
-            TEXT_OUTLINE_COLOR,
-            outline_width=2,
-        )
-        label_rect = label_surface.get_rect(midbottom=(preview_border.centerx, preview_border.top - 1))
+        label_surface = self.small_font.render("PROSSIMO", True, pygame.Color("#BBBBBB"))
+        label_rect = label_surface.get_rect(midtop=(preview_border.centerx, preview_border.top + px(8)))
         self.screen.blit(label_surface, label_rect)
 
-        if spawn_animation is None:
-            preview_piece_center = self.get_preview_piece_anchor(SHAPES[next_shape_id])
-            self.draw_shape_centered(
-                SHAPES[next_shape_id],
-                next_shape_id,
-                preview_piece_center[0],
-                preview_piece_center[1],
-                block_size=int(BLOCK_SIZE * 0.72),
-            )
-        else:
-            arm_target = self.get_animation_point(spawn_animation)
-            carried_piece = spawn_animation["piece"]
-            self.draw_shape_centered(
-                carried_piece.shape,
-                carried_piece.shape_id,
-                arm_target[0],
-                arm_target[1],
-                block_size=int(BLOCK_SIZE * 0.72),
-            )
-            self.draw_robot_arm(arm_target)
+    def draw_controls(self, top):
+        """Draw the keyboard controls legend below the score panel."""
+        box = pygame.Rect(PREVIEW_BOX.x, top, PREVIEW_BOX.width, px(40) + len(CONTROLS) * px(30))
+        pygame.draw.rect(self.screen, pygame.Color("#454545"), box, border_radius=px(16))
+        pygame.draw.rect(self.screen, pygame.Color("#2A2A2A"), box.inflate(-px(8), -px(8)), border_radius=px(14))
+
+        title = self.small_font.render("COMANDI", True, pygame.Color("#BBBBBB"))
+        self.screen.blit(title, title.get_rect(midtop=(box.centerx, top + px(10))))
+
+        for i, (key, label) in enumerate(CONTROLS):
+            y = top + px(36) + i * px(30)
+            key_rect = pygame.Rect(box.x + px(14), y, px(62) if key == "SPAZIO" else px(26), px(24))
+            pygame.draw.rect(self.screen, pygame.Color("#454545"), key_rect, border_radius=px(5))
+            if key in ARROW_POINTS:
+                cx, cy = key_rect.center
+                pts = [(cx + dx * px(6), cy + dy * px(6)) for dx, dy in ARROW_POINTS[key]]
+                pygame.draw.polygon(self.screen, pygame.Color("#EEEEEE"), pts)
+            else:
+                key_text = self.small_font.render(key, True, pygame.Color("#EEEEEE"))
+                self.screen.blit(key_text, key_text.get_rect(center=key_rect.center))
+
+            label_surf = self.small_font.render(label, True, pygame.Color("#DDDDDD"))
+            self.screen.blit(label_surf, label_surf.get_rect(midleft=(box.x + px(84), key_rect.centery)))
 
     def draw_sidebar(self, score):
-        """Draw the score panel."""
+        """Draw the score panel and controls legend."""
         self.screen.fill(
             COLOR_SIDEBAR_BORDER, (GRID_WIDTH, 0, SIDEBAR_BORDER, GAME_HEIGHT)
         )
 
-        score_surface = self.render_outlined_text(
-            "Punteggio:",
-            self.font,
-            TEXT_FILL_COLOR,
-            TEXT_OUTLINE_COLOR,
-            outline_width=2,
-        )
-        self.screen.blit(score_surface, (SIDEBAR_CONTENT_X, SIDEBAR_CONTENT_Y))
+        score_box = pygame.Rect(PREVIEW_BOX.x, PLAYFIELD_TOP + BANNER_PADDING, PREVIEW_BOX.width, px(80))
+        pygame.draw.rect(self.screen, pygame.Color("#454545"), score_box, border_radius=px(16))
+        pygame.draw.rect(self.screen, pygame.Color("#2A2A2A"), score_box.inflate(-px(8), -px(8)), border_radius=px(14))
 
-        score_surface = self.render_outlined_text(
-            f"{score:06}",
-            self.font,
-            TEXT_FILL_COLOR,
-            TEXT_OUTLINE_COLOR,
-            outline_width=2,
-        )
-        self.screen.blit(score_surface, (SIDEBAR_CONTENT_X, SIDEBAR_CONTENT_Y + BLOCK_SIZE))
+        title_surface = self.small_font.render("PUNTEGGIO", True, pygame.Color("#BBBBBB"))
+        self.screen.blit(title_surface, title_surface.get_rect(midtop=(score_box.centerx, score_box.top + px(10))))
+
+        score_surface = self.font.render(f"{score:06}", True, COLOR_FONT)
+        self.screen.blit(score_surface, score_surface.get_rect(midbottom=(score_box.centerx, score_box.bottom - px(10))))
+
+        self.draw_controls(score_box.bottom + px(15))
 
     def render(self, state: GameState, spawn_animation=None):
         """Render one complete frame from the current game state."""
         self.screen.fill(COLOR_BACKGROUND)
 
-        self.draw_banner(state.next_shape_id, spawn_animation)
+        self.draw_banner()
         self.draw_grid(state.grid)
+        self.draw_sidebar(score=state.score)
+
+        if spawn_animation is None:
+            arm_target = self.get_preview_piece_anchor(SHAPES[state.next_shape_id])
+        else:
+            arm_target = self.get_animation_point(spawn_animation)
+        self.draw_robot_arm(arm_target)
+
         if spawn_animation is None:
             ghost_y = self.get_ghost_piece_y(state)
             self.draw_ghost_shape(
@@ -419,8 +420,23 @@ class GameView:
                 state.piece.x * BLOCK_SIZE,
                 PLAYFIELD_TOP + state.piece.y * BLOCK_SIZE,
             )
-
-        self.draw_sidebar(score=state.score)
+            preview_center = self.get_preview_piece_anchor(SHAPES[state.next_shape_id])
+            self.draw_shape_centered(
+                SHAPES[state.next_shape_id],
+                state.next_shape_id,
+                preview_center[0],
+                preview_center[1],
+                block_size=int(BLOCK_SIZE * 0.72),
+            )
+        else:
+            carried_piece = spawn_animation["piece"]
+            self.draw_shape_centered(
+                carried_piece.shape,
+                carried_piece.shape_id,
+                arm_target[0],
+                arm_target[1],
+                block_size=int(BLOCK_SIZE * 0.72),
+            )
 
         if state.is_game_over:
             self.draw_game_over_screen()
