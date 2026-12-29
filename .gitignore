@@ -229,3 +229,10 @@ android/app/build/
 *.jks
 *.keystore
 .idea/
+
+# Android advanced edition build & signing secrets
+android-advanced/keystore.properties
+android-advanced/local.properties
+android-advanced/.gradle/
+android-advanced/build/
+android-advanced/app/build/

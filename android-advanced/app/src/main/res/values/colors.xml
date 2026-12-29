@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="window_bg">#16161B</color>
+    <color name="tf_accent">#A4002A</color>
+    <color name="tf_gold">#FFB300</color>
+</resources>

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Golden Crown emblem floating above the blocks -->
+    <path
+        android:fillColor="#FFB300"
+        android:pathData="M34,37 L38,24 L47,32 L54,21 L61,32 L70,24 L74,37 Z" />
+    <path
+        android:fillColor="#FFE082"
+        android:pathData="M37,35 L40,27 L47,33 L54,24 L61,33 L68,27 L71,35 Z" />
+    <path android:fillColor="#A4002A" android:pathData="M34,37h40v4h-40z" />
+
+    <!-- Armored dark plate -->
+    <path android:fillColor="#0D0D12" android:fillAlpha="0.7" android:pathData="M28,44h52v40h-52z" />
+
+    <!-- Obsidian + Molten Gold T-piece -->
+    <path android:fillColor="#73001D" android:pathData="M45,45h18v18h-18z" />
+    <path android:fillColor="#D81B60" android:pathData="M45,45h16v16h-16z" />
+    <path android:fillColor="#A4002A" android:pathData="M47,47h14v14h-14z" />
+
+    <path android:fillColor="#E65100" android:pathData="M27,63h18v18h-18z" />
+    <path android:fillColor="#FFD54F" android:pathData="M27,63h16v16h-16z" />
+    <path android:fillColor="#FF8F00" android:pathData="M29,65h14v14h-14z" />
+
+    <path android:fillColor="#006064" android:pathData="M45,63h18v18h-18z" />
+    <path android:fillColor="#84FFFF" android:pathData="M45,63h16v16h-16z" />
+    <path android:fillColor="#00BCD4" android:pathData="M47,65h14v14h-14z" />
+
+    <path android:fillColor="#E65100" android:pathData="M63,63h18v18h-18z" />
+    <path android:fillColor="#FFD54F" android:pathData="M63,63h16v16h-16z" />
+    <path android:fillColor="#FF8F00" android:pathData="M65,65h14v14h-14z" />
+</vector>
