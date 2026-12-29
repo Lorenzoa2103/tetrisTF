@@ -22,8 +22,8 @@ import kotlin.math.max
 import kotlin.math.sin
 
 /**
- * Renders the evolving bottom loading bay and the arena's matching transport vehicle
- * hauling cleared ceramic rows out of the playfield.
+ * Upgraded evolving bottom loading bay and transport vehicles with headlights, cab reflections,
+ * exhaust details, fan-shaped AGV laser scanners, glowing conveyor rollers, and armored lava plow.
  */
 fun DrawScope.drawArenaBottomBay(
     layout: ArenaLayoutMetrics,
@@ -40,10 +40,9 @@ fun DrawScope.drawArenaBottomBay(
 
     drawRect(colors.bayBg, Offset(0f, bayY), Size(layout.width, totalH))
 
-    // Diagonal hazard stripe along bay edge
     val stripeH = 7.5f * scale
     clipRect(0f, bayY, layout.width, bayY + stripeH) {
-        drawRect(Color(0xFF1A1A1E), Offset(0f, bayY), Size(layout.width, stripeH))
+        drawRect(Color(0xFF15161B), Offset(0f, bayY), Size(layout.width, stripeH))
         val step = 18f * scale
         val band = 9f * scale
         var x = -stripeH
@@ -60,13 +59,12 @@ fun DrawScope.drawArenaBottomBay(
     }
 
     val floorY = bayY + layout.bayContentHeight - 10f * scale
-    drawRect(Color(0xFF3E404A), Offset(0f, floorY), Size(layout.width, max(1.5f, 2f * scale)))
+    drawRect(Color(0xFF424654), Offset(0f, floorY), Size(layout.width, max(1.5f, 2f * scale)))
 
-    // Extra molten lava sheen on the Lava Throne floor
     if (theme == ArenaThemeId.LAVA_THRONE) {
         val pulse = 0.5f + 0.5f * sin(timeMs * 0.005f)
         drawRect(
-            brush = Brush.verticalGradient(listOf(Color(0xFFFF6D00).copy(alpha = 0.35f + 0.25f * pulse), Color(0xFF5D1200))),
+            brush = Brush.verticalGradient(listOf(Color(0xFFFF6D00).copy(alpha = 0.40f + 0.25f * pulse), Color(0xFF5D1200))),
             topLeft = Offset(0f, floorY),
             size = Size(layout.width, (totalH - (floorY - bayY)).coerceAtLeast(8f)),
         )
@@ -82,7 +80,7 @@ fun DrawScope.drawArenaBottomBay(
     val cargoRestBottom = floorY - 4f * scale
     val stopMastX = cargoRestX + cargoW + 3f * scale
     val enterStartX = layout.width + cargoW + 18f * scale
-    val exitEndX = -96f * scale
+    val exitEndX = -104f * scale
 
     var showVehicle = true
     var alpha = 1f
@@ -159,95 +157,142 @@ private fun DrawScope.drawVehicleForTheme(
     alpha: Float,
     path: Path,
 ) {
-    val bodyColor: Color
+    val bodyTop: Color
+    val bodyBot: Color
     val rearColor: Color
     val beaconColor: Color
     when (type) {
         BayVehicleType.FORKLIFT_RED -> {
-            bodyColor = Color(0xFFA4002A); rearColor = Color(0xFF73001D); beaconColor = Color(0xFFFF9800)
+            bodyTop = Color(0xFFD81E4C); bodyBot = Color(0xFF8C0023); rearColor = Color(0xFF5C0017); beaconColor = Color(0xFFFF9800)
         }
         BayVehicleType.ROLLER_CONVEYOR -> {
             drawRollerShuttle(mastX, floorY, lift, cargoW, progressMs, scale, alpha)
             return
         }
         BayVehicleType.LASER_AGV -> {
-            drawAgvShuttle(mastX, floorY, lift, cargoW, Color(0xFF1565C0), Color(0xFF00E5FF), scale, alpha)
+            drawAgvShuttle(mastX, floorY, lift, cargoW, Color(0xFF2196F3), Color(0xFF0D47A1), Color(0xFF00E5FF), scale, alpha, path)
             return
         }
         BayVehicleType.HEAVY_AGV_YELLOW -> {
-            drawAgvShuttle(mastX, floorY, lift, cargoW, Color(0xFFF9A825), Color(0xFFFFE57F), scale, alpha)
+            drawAgvShuttle(mastX, floorY, lift, cargoW, Color(0xFFFFCA28), Color(0xFFE65100), Color(0xFFFFEA00), scale, alpha, path)
             return
         }
         BayVehicleType.KILN_RAIL_CAR -> {
-            bodyColor = Color(0xFF5D4037); rearColor = Color(0xFFBF360C); beaconColor = Color(0xFFFF6D00)
+            bodyTop = Color(0xFF8D6E63); bodyBot = Color(0xFF4E342E); rearColor = Color(0xFFBF360C); beaconColor = Color(0xFFFF6D00)
         }
         BayVehicleType.MAGMA_CRAWLER -> {
-            drawMagmaCrawler(mastX, floorY, lift, cargoW, progressMs, scale, alpha)
+            drawMagmaCrawler(mastX, floorY, lift, cargoW, progressMs, scale, alpha, path)
             return
         }
     }
 
-    // Standard Forklift / Kiln Car chassis
     val forkY = floorY - 4f * scale - lift
-    drawRect(Color(0xFFC8C8C8).copy(alpha = alpha), Offset(mastX - cargoW - 4f * scale, forkY), Size(cargoW + 4f * scale, 4f * scale))
-    drawRect(Color(0xFFB0B0B0).copy(alpha = alpha), Offset(mastX - 4f * scale, forkY - 15f * scale), Size(4f * scale, 19f * scale))
-    drawRect(Color(0xFF6E6E6E).copy(alpha = alpha), Offset(mastX, floorY - 56f * scale), Size(4f * scale, 52f * scale))
+    // Headlight beam forward
+    path.rewind()
+    path.moveTo(mastX + 4f * scale, floorY - 21f * scale)
+    path.lineTo(mastX - 38f * scale, floorY - 30f * scale)
+    path.lineTo(mastX - 38f * scale, floorY - 4f * scale)
+    path.close()
+    drawPath(path, Color(0xFFFFF59D).copy(alpha = 0.14f * alpha))
 
-    val fx = mastX + 4f * scale
-    val bodyY = floorY - 26f * scale
-    drawRoundRect(bodyColor.copy(alpha = alpha), Offset(fx, bodyY), Size(54f * scale, 19f * scale), CornerRadius(4f * scale))
-    drawRoundRect(rearColor.copy(alpha = alpha), Offset(fx + 38f * scale, bodyY + 2f * scale), Size(16f * scale, 15f * scale), CornerRadius(5f * scale))
-    drawRect(Color(0xFF262626).copy(alpha = alpha), Offset(fx + 2f * scale, bodyY + 12f * scale), Size(50f * scale, 5f * scale))
+    // Chrome forks + load backrest
+    drawRect(Color(0xFFCFD8DC).copy(alpha = alpha), Offset(mastX - cargoW - 4f * scale, forkY), Size(cargoW + 4f * scale, 4f * scale))
+    drawRect(Color(0xFFB0BEC5).copy(alpha = alpha), Offset(mastX - 4f * scale, forkY - 16f * scale), Size(4f * scale, 20f * scale))
+    drawRect(Color(0xFF455A64).copy(alpha = alpha), Offset(mastX, floorY - 56f * scale), Size(5f * scale, 52f * scale))
+    drawRect(Color(0xFFB0BEC5).copy(alpha = alpha), Offset(mastX + 1.5f * scale, floorY - 54f * scale), Size(2f * scale, 48f * scale))
 
-    val cabTop = floorY - 52f * scale
+    val fx = mastX + 5f * scale
+    val bodyY = floorY - 27f * scale
+    drawRoundRect(
+        brush = Brush.verticalGradient(listOf(bodyTop.copy(alpha = alpha), bodyBot.copy(alpha = alpha)), bodyY, bodyY + 20f * scale),
+        topLeft = Offset(fx, bodyY), size = Size(54f * scale, 20f * scale), cornerRadius = CornerRadius(4f * scale),
+    )
+    drawRoundRect(rearColor.copy(alpha = alpha), Offset(fx + 38f * scale, bodyY + 2f * scale), Size(16f * scale, 16f * scale), CornerRadius(5f * scale))
+    // Exhaust vents
+    for (v in 0..2) {
+        drawRect(Color(0xFF1F1F1F).copy(alpha = 0.7f * alpha), Offset(fx + 42f * scale, bodyY + (5f + v * 3.5f) * scale), Size(9f * scale, 1.8f * scale))
+    }
+    // Lower skirt
+    drawRect(Color(0xFF212121).copy(alpha = alpha), Offset(fx + 2f * scale, bodyY + 13f * scale), Size(50f * scale, 5f * scale))
+    // Glass cab windshield highlight
+    val cabTop = floorY - 53f * scale
     path.rewind()
     path.moveTo(fx + 6f * scale, bodyY)
     path.lineTo(fx + 10f * scale, cabTop)
     path.lineTo(fx + 36f * scale, cabTop)
     path.lineTo(fx + 42f * scale, bodyY)
-    drawPath(path, Color(0xFF4A4A4A).copy(alpha = alpha), style = Stroke(max(2f, 3f * scale), cap = StrokeCap.Round, join = StrokeJoin.Round))
+    drawPath(path, Color(0xFF81D4FA).copy(alpha = 0.16f * alpha))
+    drawPath(path, Color(0xFF37474F).copy(alpha = alpha), style = Stroke(max(2f, 3f * scale), cap = StrokeCap.Round, join = StrokeJoin.Round))
+
+    // Glowing headlight
+    drawCircle(Color(0xFFFFF59D).copy(alpha = alpha), 2.5f * scale, Offset(fx + 1f * scale, bodyY + 5f * scale))
 
     val pulse = 0.5f + 0.5f * sin(progressMs * 0.025f)
     val beacon = Offset(fx + 24f * scale, cabTop - 3f * scale)
-    drawCircle(beaconColor.copy(alpha = (0.35f + 0.45f * pulse) * alpha), 9f * scale, beacon)
-    drawCircle(beaconColor.copy(alpha = alpha), max(2f, 3f * scale), beacon)
+    drawCircle(beaconColor.copy(alpha = (0.35f + 0.50f * pulse) * alpha), 10f * scale, beacon)
+    drawCircle(beaconColor.copy(alpha = alpha), max(2f, 3.2f * scale), beacon)
 
     drawSpokedWheel(fx + 10f * scale, floorY, 9f * scale, mastX, scale, alpha)
     drawSpokedWheel(fx + 44f * scale, floorY, 8f * scale, mastX, scale, alpha)
 }
 
 private fun DrawScope.drawRollerShuttle(mastX: Float, floorY: Float, lift: Float, cargoW: Float, progressMs: Float, scale: Float, alpha: Float) {
-    val bedY = floorY - 12f * scale - lift
-    drawRoundRect(Color(0xFF263238).copy(alpha = alpha), Offset(mastX - cargoW - 6f * scale, bedY), Size(cargoW + 46f * scale, 10f * scale), CornerRadius(3f * scale))
-    drawRect(Color(0xFF00E5FF).copy(alpha = 0.8f * alpha), Offset(mastX - cargoW, bedY + 2f * scale), Size(cargoW + 34f * scale, 2f * scale))
-    var rx = mastX - cargoW
-    while (rx <= mastX + 34f * scale) {
-        drawSpokedWheel(rx, floorY, 5.5f * scale, mastX + progressMs * 0.02f, scale, alpha)
-        rx += 22f * scale
+    val bedY = floorY - 13f * scale - lift
+    val left = mastX - cargoW - 8f * scale
+    drawRoundRect(
+        brush = Brush.verticalGradient(listOf(Color(0xFF455A64).copy(alpha = alpha), Color(0xFF1C2630).copy(alpha = alpha)), bedY, bedY + 11f * scale),
+        topLeft = Offset(left, bedY), size = Size(cargoW + 50f * scale, 11f * scale), cornerRadius = CornerRadius(3f * scale),
+    )
+    drawRect(Color(0xFF00E5FF).copy(alpha = 0.85f * alpha), Offset(left + 6f * scale, bedY + 2f * scale), Size(cargoW + 38f * scale, 2.2f * scale))
+    var rx = left + 8f * scale
+    while (rx <= mastX + 36f * scale) {
+        drawSpokedWheel(rx, floorY, 5.5f * scale, mastX + progressMs * 0.025f, scale, alpha)
+        rx += 20f * scale
     }
 }
 
-private fun DrawScope.drawAgvShuttle(mastX: Float, floorY: Float, lift: Float, cargoW: Float, hullColor: Color, laserColor: Color, scale: Float, alpha: Float) {
-    val deckY = floorY - 16f * scale - lift
+private fun DrawScope.drawAgvShuttle(mastX: Float, floorY: Float, lift: Float, cargoW: Float, topCol: Color, botCol: Color, laserColor: Color, scale: Float, alpha: Float, path: Path) {
+    val deckY = floorY - 17f * scale - lift
     val left = mastX - cargoW - 8f * scale
-    drawRoundRect(hullColor.copy(alpha = alpha), Offset(left, deckY), Size(cargoW + 58f * scale, 12f * scale), CornerRadius(5f * scale))
-    drawRect(Color(0xFF1A1D26).copy(alpha = alpha), Offset(left + 6f * scale, deckY + 4f * scale), Size(cargoW + 46f * scale, 4f * scale))
-    // Forward laser scanner cone
-    drawLine(laserColor.copy(alpha = 0.65f * alpha), Offset(left, deckY + 6f * scale), Offset(left - 24f * scale, deckY + 6f * scale), 2.5f * scale)
-    drawCircle(laserColor.copy(alpha = alpha), 3.5f * scale, Offset(left + 4f * scale, deckY + 6f * scale))
+    // Fan-shaped forward lidar safety zone
+    path.rewind()
+    path.moveTo(left + 2f * scale, deckY + 6f * scale)
+    path.lineTo(left - 34f * scale, deckY - 6f * scale)
+    path.lineTo(left - 34f * scale, deckY + 18f * scale)
+    path.close()
+    drawPath(path, laserColor.copy(alpha = 0.22f * alpha))
+
+    drawRoundRect(
+        brush = Brush.verticalGradient(listOf(topCol.copy(alpha = alpha), botCol.copy(alpha = alpha)), deckY, deckY + 13f * scale),
+        topLeft = Offset(left, deckY), size = Size(cargoW + 60f * scale, 13f * scale), cornerRadius = CornerRadius(6f * scale),
+    )
+    drawRect(Color(0xFF141820).copy(alpha = alpha), Offset(left + 8f * scale, deckY + 4f * scale), Size(cargoW + 44f * scale, 4f * scale))
+    drawCircle(laserColor.copy(alpha = alpha), 3.6f * scale, Offset(left + 5f * scale, deckY + 6.5f * scale))
     drawSpokedWheel(left + 16f * scale, floorY, 6f * scale, mastX, scale, alpha)
-    drawSpokedWheel(left + cargoW + 42f * scale, floorY, 6f * scale, mastX, scale, alpha)
+    drawSpokedWheel(left + cargoW + 44f * scale, floorY, 6f * scale, mastX, scale, alpha)
 }
 
-private fun DrawScope.drawMagmaCrawler(mastX: Float, floorY: Float, lift: Float, cargoW: Float, progressMs: Float, scale: Float, alpha: Float) {
-    val deckY = floorY - 18f * scale - lift
+private fun DrawScope.drawMagmaCrawler(mastX: Float, floorY: Float, lift: Float, cargoW: Float, progressMs: Float, scale: Float, alpha: Float, path: Path) {
+    val deckY = floorY - 19f * scale - lift
     val left = mastX - cargoW - 10f * scale
-    // Armored obsidian treads + glowing lava heat shield
-    drawRoundRect(Color(0xFF1A1412).copy(alpha = alpha), Offset(left, floorY - 14f * scale), Size(cargoW + 64f * scale, 14f * scale), CornerRadius(7f * scale))
-    drawRoundRect(Color(0xFF422116).copy(alpha = alpha), Offset(left + 6f * scale, deckY - 6f * scale), Size(cargoW + 50f * scale, 14f * scale), CornerRadius(4f * scale))
-    val glow = 0.55f + 0.45f * sin(progressMs * 0.02f)
-    drawRect(Color(0xFFFFB300).copy(alpha = glow * alpha), Offset(left + 10f * scale, deckY), Size(cargoW + 42f * scale, 3f * scale))
-    drawCircle(Color(0xFFFF5722).copy(alpha = alpha), 4f * scale, Offset(mastX + 26f * scale, deckY - 10f * scale))
+    val glow = 0.6f + 0.4f * sin(progressMs * 0.02f)
+
+    // Armored molten heat plow blade on front
+    path.rewind()
+    path.moveTo(left, deckY - 2f * scale)
+    path.lineTo(left - 14f * scale, floorY - 3f * scale)
+    path.lineTo(left + 6f * scale, floorY - 3f * scale)
+    path.close()
+    drawPath(path, Color(0xFFFF6D00).copy(alpha = (0.75f + 0.25f * glow) * alpha))
+
+    // Heavy caterpillar tracks
+    drawRoundRect(Color(0xFF191210).copy(alpha = alpha), Offset(left, floorY - 14f * scale), Size(cargoW + 66f * scale, 14f * scale), CornerRadius(7f * scale))
+    drawRoundRect(
+        brush = Brush.verticalGradient(listOf(Color(0xFF5D2D1E).copy(alpha = alpha), Color(0xFF28120B).copy(alpha = alpha)), deckY - 8f * scale, deckY + 8f * scale),
+        topLeft = Offset(left + 6f * scale, deckY - 8f * scale), size = Size(cargoW + 52f * scale, 16f * scale), cornerRadius = CornerRadius(4f * scale),
+    )
+    drawRect(Color(0xFFFFB300).copy(alpha = glow * alpha), Offset(left + 10f * scale, deckY - 1f * scale), Size(cargoW + 44f * scale, 3f * scale))
+    drawCircle(Color(0xFFFF5722).copy(alpha = alpha), 4.5f * scale, Offset(mastX + 28f * scale, deckY - 12f * scale))
     drawSpokedWheel(left + 14f * scale, floorY, 6.5f * scale, mastX, scale, alpha)
     drawSpokedWheel(left + cargoW * 0.5f + 22f * scale, floorY, 6.5f * scale, mastX, scale, alpha)
     drawSpokedWheel(left + cargoW + 50f * scale, floorY, 6.5f * scale, mastX, scale, alpha)
@@ -255,11 +300,11 @@ private fun DrawScope.drawMagmaCrawler(mastX: Float, floorY: Float, lift: Float,
 
 private fun DrawScope.drawSpokedWheel(cx: Float, floorY: Float, r: Float, mastX: Float, scale: Float, alpha: Float) {
     val center = Offset(cx, floorY - r)
-    drawCircle(Color(0xFF181818).copy(alpha = alpha), r, center)
-    drawCircle(Color(0xFF9E9E9E).copy(alpha = alpha), max(1.5f, r * 0.55f), center)
+    drawCircle(Color(0xFF141619).copy(alpha = alpha), r, center)
+    drawCircle(Color(0xFFB0BEC5).copy(alpha = alpha), max(1.5f, r * 0.55f), center)
     val rot = -mastX / max(1f, r)
     val spokeR = r * 0.55f
-    val col = Color(0xFF333333).copy(alpha = alpha)
+    val col = Color(0xFF2D333B).copy(alpha = alpha)
     for (off in doubleArrayOf(0.0, PI / 2.0)) {
         val a = rot + off
         val dx = (cos(a) * spokeR).toFloat()

@@ -9,10 +9,12 @@ import com.lorenzoa2103.tecnoblocks.advanced.R
 import com.lorenzoa2103.tecnoblocks.advanced.engine.ArenaGameEvent
 import com.lorenzoa2103.tecnoblocks.advanced.model.MusicTrackId
 import kotlin.concurrent.thread
+import kotlin.math.min
 
 /**
- * Handles 11 low-latency SFX via [SoundPool] and hot-swappable gapless looping BGM
- * via a single active static [AudioTrack] generated on-demand by [MultiTrackSynth].
+ * Handles 11 low-latency SFX via [SoundPool] and gapless streaming playback of 32-bar
+ * multi-section tracks via [AudioTrack.MODE_STREAM] (safe on all API 24-36 devices
+ * regardless of MODE_STATIC buffer ceiling), plus adaptive combo intensity boost.
  */
 class ArenaSoundManager(
     context: Context,
@@ -28,10 +30,11 @@ class ArenaSoundManager(
     @Volatile private var sfxEnabled: Boolean = initialSfxEnabled
     @Volatile private var inBackground: Boolean = false
     @Volatile private var ducked: Boolean = false
+    @Volatile private var comboTierLevel: Int = 0
     @Volatile private var released: Boolean = false
-    @Volatile private var loadGeneration: Int = 0
+    @Volatile private var streamGeneration: Int = 0
 
-    private var bgmTrack: AudioTrack? = null
+    private var activeTrack: AudioTrack? = null
     private val soundPool: SoundPool?
     private val sfxMove: Int
     private val sfxRotate: Int
@@ -71,7 +74,7 @@ class ArenaSoundManager(
         sfxPurchase = pool?.load(appContext, R.raw.sfx_purchase, 1) ?: 0
         sfxGameOver = pool?.load(appContext, R.raw.sfx_game_over, 1) ?: 0
 
-        loadTrackAsync(initialTrack)
+        startStreamAsync(initialTrack)
     }
 
     fun selectTrack(trackId: MusicTrackId) {
@@ -79,14 +82,35 @@ class ArenaSoundManager(
             if (released || currentTrackId == trackId) return
             currentTrackId = trackId
         }
-        loadTrackAsync(trackId)
+        startStreamAsync(trackId)
     }
 
-    private fun loadTrackAsync(trackId: MusicTrackId) {
-        val gen = synchronized(lock) { ++loadGeneration }
-        thread(start = true, isDaemon = true, name = "arena-bgm-${trackId.name}") {
+    fun setComboIntensity(tierLevel: Int) {
+        val clamped = tierLevel.coerceIn(0, 6)
+        synchronized(lock) {
+            if (comboTierLevel == clamped) return
+            comboTierLevel = clamped
+            applyVolumeAndRateLocked()
+        }
+    }
+
+    private fun startStreamAsync(trackId: MusicTrackId) {
+        val gen = synchronized(lock) {
+            stopAndReleaseTrackLocked()
+            ++streamGeneration
+        }
+        thread(start = true, isDaemon = true, name = "arena-stream-${trackId.name}") {
             val pcm = runCatching { MultiTrackSynth.generateTrackPcm(trackId) }.getOrNull() ?: return@thread
-            val newTrack = runCatching {
+            if (pcm.isEmpty()) return@thread
+
+            val minBuf = AudioTrack.getMinBufferSize(
+                MultiTrackSynth.SAMPLE_RATE,
+                AudioFormat.CHANNEL_OUT_MONO,
+                AudioFormat.ENCODING_PCM_16BIT,
+            ).coerceAtLeast(8192)
+            val bufferBytes = maxOf(minBuf * 2, 16384)
+
+            val track = runCatching {
                 val musicAttrs = AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_GAME)
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
@@ -96,27 +120,42 @@ class ArenaSoundManager(
                     .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                     .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                     .build()
-
                 AudioTrack.Builder()
                     .setAudioAttributes(musicAttrs)
                     .setAudioFormat(format)
-                    .setTransferMode(AudioTrack.MODE_STATIC)
-                    .setBufferSizeInBytes(pcm.size * 2)
+                    .setTransferMode(AudioTrack.MODE_STREAM)
+                    .setBufferSizeInBytes(bufferBytes)
                     .build()
-                    .apply {
-                        write(pcm, 0, pcm.size)
-                        setLoopPoints(0, pcm.size, -1)
-                    }
             }.getOrNull() ?: return@thread
 
             synchronized(lock) {
-                if (released || gen != loadGeneration) {
-                    runCatching { newTrack.release() }
+                if (released || gen != streamGeneration) {
+                    runCatching { track.release() }
                     return@thread
                 }
-                releaseBgmLocked()
-                bgmTrack = newTrack
-                syncBgmLocked()
+                activeTrack = track
+                applyVolumeAndRateLocked()
+                if (musicEnabled && !inBackground) {
+                    runCatching { track.play() }
+                }
+            }
+
+            // Stream loop in 4096-sample chunks with zero-gap wraparound
+            var cursor = 0
+            val chunkSize = 4096
+            while (!released && gen == streamGeneration) {
+                val shouldPlay = musicEnabled && !inBackground
+                if (!shouldPlay) {
+                    runCatching { Thread.sleep(60) }
+                    continue
+                }
+                val toWrite = min(chunkSize, pcm.size - cursor)
+                val written = runCatching { track.write(pcm, cursor, toWrite) }.getOrDefault(-1)
+                if (written <= 0) {
+                    runCatching { Thread.sleep(25) }
+                    continue
+                }
+                cursor = (cursor + written) % pcm.size
             }
         }
     }
@@ -124,7 +163,7 @@ class ArenaSoundManager(
     fun setMusicEnabled(enabled: Boolean) {
         synchronized(lock) {
             musicEnabled = enabled
-            syncBgmLocked()
+            syncPlayStateLocked()
         }
     }
 
@@ -135,25 +174,26 @@ class ArenaSoundManager(
     fun setDucked(isDucked: Boolean) {
         synchronized(lock) {
             ducked = isDucked
-            syncBgmLocked()
+            applyVolumeAndRateLocked()
         }
     }
 
     fun onAppBackground() {
         synchronized(lock) {
             inBackground = true
-            syncBgmLocked()
+            syncPlayStateLocked()
         }
     }
 
     fun onAppForeground() {
         synchronized(lock) {
             inBackground = false
-            syncBgmLocked()
+            syncPlayStateLocked()
         }
     }
 
     fun playPurchase() = playSound(sfxPurchase, 0.85f)
+    fun playStarTick() = playSound(sfxComboUp, 0.65f)
 
     fun playEvent(event: ArenaGameEvent) {
         when (event) {
@@ -165,7 +205,7 @@ class ArenaSoundManager(
                 if (event.breakdown.linesCleared >= 4) playSound(sfxQuadClear, 0.95f)
                 else playSound(sfxLineClear, 0.82f)
             }
-            is ArenaGameEvent.ComboTierUp -> playSound(sfxComboUp, 0.72f)
+            is ArenaGameEvent.ComboTierUp -> playSound(sfxComboUp, 0.75f)
             is ArenaGameEvent.NewHighScore -> playSound(sfxNewRecord, 0.80f)
             is ArenaGameEvent.LevelVictory -> playSound(sfxVictory, 0.92f)
             ArenaGameEvent.GameOver -> playSound(sfxGameOver, 0.85f)
@@ -183,25 +223,26 @@ class ArenaSoundManager(
         synchronized(lock) {
             if (released) return
             released = true
-            releaseBgmLocked()
+            ++streamGeneration
+            stopAndReleaseTrackLocked()
         }
         runCatching { soundPool?.release() }
     }
 
-    private fun releaseBgmLocked() {
-        bgmTrack?.let { track ->
+    private fun stopAndReleaseTrackLocked() {
+        activeTrack?.let { t ->
             runCatching {
-                if (track.playState == AudioTrack.PLAYSTATE_PLAYING) track.pause()
-                track.release()
+                if (t.playState == AudioTrack.PLAYSTATE_PLAYING) t.pause()
+                t.flush()
+                t.release()
             }
         }
-        bgmTrack = null
+        activeTrack = null
     }
 
-    private fun syncBgmLocked() {
-        val track = bgmTrack ?: return
+    private fun syncPlayStateLocked() {
+        val track = activeTrack ?: return
         if (released) return
-        runCatching { track.setVolume(if (ducked) 0.25f else 0.58f) }
         val shouldPlay = musicEnabled && !inBackground
         runCatching {
             if (shouldPlay) {
@@ -210,5 +251,24 @@ class ArenaSoundManager(
                 if (track.playState == AudioTrack.PLAYSTATE_PLAYING) track.pause()
             }
         }
+    }
+
+    private fun applyVolumeAndRateLocked() {
+        val track = activeTrack ?: return
+        if (released) return
+        val targetVol = when {
+            ducked -> 0.24f
+            comboTierLevel >= 4 -> 0.68f
+            comboTierLevel >= 2 -> 0.62f
+            else -> 0.56f
+        }
+        val targetRate = when {
+            ducked -> MultiTrackSynth.SAMPLE_RATE
+            comboTierLevel >= 5 -> (MultiTrackSynth.SAMPLE_RATE * 1.035f).toInt()
+            comboTierLevel >= 3 -> (MultiTrackSynth.SAMPLE_RATE * 1.018f).toInt()
+            else -> MultiTrackSynth.SAMPLE_RATE
+        }
+        runCatching { track.setVolume(targetVol) }
+        runCatching { track.playbackRate = targetRate }
     }
 }

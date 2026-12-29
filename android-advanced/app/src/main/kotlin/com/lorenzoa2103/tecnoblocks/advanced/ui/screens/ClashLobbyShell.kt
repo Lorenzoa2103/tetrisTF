@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -38,122 +40,146 @@ import com.lorenzoa2103.tecnoblocks.advanced.R
 import com.lorenzoa2103.tecnoblocks.advanced.model.PlayerProgressState
 import com.lorenzoa2103.tecnoblocks.advanced.ui.theme.ArenaPalette
 
-enum class LobbyTab(val label: String) {
-    SHOP("SHOP"),
-    HOME("GIOCA"),
-    CLIMB("SCALATA"),
+enum class LobbyTab(val pageIndex: Int, val label: String) {
+    SHOP(0, "SHOP"),
+    HOME(1, "GIOCA"),
+    CLIMB(2, "SCALATA"),
+    ;
+
+    companion object {
+        fun fromPage(page: Int): LobbyTab = entries.firstOrNull { it.pageIndex == page } ?: HOME
+    }
 }
 
 /**
- * Edge-to-edge Clash-Royale-inspired lobby shell with persistent top resource bar
- * (TecnoFerrari logo, Piastrelle Digitali TF balance, total stars, Settings button)
- * and 3-tab bottom bar extending cleanly behind the navigation bar.
+ * Edge-to-edge Clash Royale-styled lobby shell with:
+ * - Ceramic quilted blue-steel diamond backdrop
+ * - 2-tier glossy top resource & profile bar
+ * - Smooth swipeable HorizontalPager (SHOP <-> GIOCA <-> SCALATA)
+ * - Expanding 3-tab bottom bar with "< GIOCA >" swipe affordance
  */
 @Composable
 fun ClashLobbyShell(
-    activeTab: LobbyTab,
+    pagerState: PagerState,
     onSelectTab: (LobbyTab) -> Unit,
     progress: PlayerProgressState,
     onOpenSettings: () -> Unit,
-    content: @Composable (PaddingValues) -> Unit,
+    pageContent: @Composable (page: Int, innerPadding: PaddingValues) -> Unit,
 ) {
+    val activeTab = LobbyTab.fromPage(pagerState.currentPage)
+
     Scaffold(
-        containerColor = ArenaPalette.Obsidian,
+        containerColor = ArenaPalette.RoyaleBlueDeep,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(ArenaPalette.SteelBg)
+                    .background(
+                        Brush.verticalGradient(listOf(ArenaPalette.RoyaleHeaderBar, ArenaPalette.RoyaleHeaderTop)),
+                    )
                     .statusBarsPadding(),
             ) {
+                // Tier 1: Stars, Piastrelle Digitali TF, Menu Button
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
                 ) {
-                    // TecnoFerrari logo plate
+                    ClashResourcePill(
+                        value = "${progress.totalStars}/${progress.maxPossibleStars}",
+                        borderColor = ArenaPalette.Gold,
+                        icon = { StarGlyph(filled = true, size = 15.dp) },
+                    )
+                    Spacer(modifier = Modifier.weight(1f))
+                    ClashResourcePill(
+                        value = progress.tilesBalance.toString(),
+                        borderColor = ArenaPalette.CyanUv,
+                        icon = { DigitalTileIcon(size = 16.dp) },
+                    )
+                    // 3D Square Menu / Settings button
+                    Surface(
+                        onClick = onOpenSettings,
+                        color = Color(0xFF28486E),
+                        shape = RoundedCornerShape(9.dp),
+                        border = BorderStroke(1.8.dp, ArenaPalette.OutlineDark),
+                        modifier = Modifier.size(34.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            GearIcon(color = ArenaPalette.White, size = 18.dp)
+                        }
+                    }
+                }
+
+                // Tier 2: TecnoFerrari Plate + Trophy/Record Strip + Crown Status
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                ) {
                     Surface(
                         color = ArenaPalette.LogoPlate,
-                        shape = RoundedCornerShape(7.dp),
+                        shape = RoundedCornerShape(6.dp),
+                        border = BorderStroke(1.2.dp, ArenaPalette.OutlineDark),
                         modifier = Modifier
-                            .height(30.dp)
-                            .width(92.dp),
+                            .height(26.dp)
+                            .width(86.dp),
                     ) {
                         Image(
                             painter = painterResource(R.drawable.tf_logo),
                             contentDescription = "TecnoFerrari",
                             contentScale = ContentScale.Fit,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 3.dp),
                         )
                     }
 
-                    Spacer(modifier = Modifier.weight(1f))
-
-                    // Stars counter pill
                     Surface(
-                        color = ArenaPalette.CardBg,
-                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFF0A182B),
+                        shape = RoundedCornerShape(8.dp),
                         border = BorderStroke(1.dp, ArenaPalette.CardBorder),
+                        modifier = Modifier.weight(1f).height(26.dp),
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.padding(horizontal = 10.dp),
                         ) {
-                            StarGlyph(filled = true, size = 14.dp)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                if (progress.isThroneConquered) {
+                                    CrownIcon(size = 14.dp)
+                                }
+                                Text(
+                                    text = if (progress.isThroneConquered) "CAMPIONE" else "RECORD",
+                                    color = if (progress.isThroneConquered) ArenaPalette.GoldLight else ArenaPalette.TextSecondary,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Black,
+                                    letterSpacing = 0.6.sp,
+                                )
+                            }
                             Text(
-                                text = "${progress.totalStars}/${progress.maxPossibleStars}",
-                                color = ArenaPalette.GoldLight,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.ExtraBold,
+                                text = "${progress.highScore} PT",
+                                color = ArenaPalette.GoldBright,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Black,
                             )
-                        }
-                    }
-
-                    // Digital Ceramic Tiles balance pill
-                    Surface(
-                        color = ArenaPalette.CardBg,
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, Color(0xFF00838F)),
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                        ) {
-                            DigitalTileIcon(size = 16.dp)
-                            Text(
-                                text = progress.tilesBalance.toString(),
-                                color = ArenaPalette.White,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                            )
-                        }
-                    }
-
-                    // Settings & quick loadout button
-                    Surface(
-                        onClick = onOpenSettings,
-                        color = ArenaPalette.CardBg,
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, ArenaPalette.CardBorder),
-                        modifier = Modifier.size(34.dp),
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            GearIcon(size = 18.dp)
                         }
                     }
                 }
+
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(2.5.dp)
+                        .height(3.dp)
                         .background(
                             Brush.horizontalGradient(
-                                listOf(ArenaPalette.Crimson, ArenaPalette.CrimsonBright, ArenaPalette.Gold),
+                                listOf(ArenaPalette.OutlineDark, ArenaPalette.CrimsonBright, ArenaPalette.Gold, ArenaPalette.OutlineDark),
                             ),
                         ),
                 )
@@ -163,103 +189,124 @@ fun ClashLobbyShell(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0xFF171820)),
+                    .background(Color(0xFF0D2036)),
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(1.5.dp)
-                        .background(ArenaPalette.CardBorder),
+                        .height(2.5.dp)
+                        .background(ArenaPalette.OutlineDark),
                 )
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        .padding(horizontal = 6.dp, vertical = 5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    LobbyNavItem(
+                    ClashNavButton(
                         tab = LobbyTab.SHOP,
                         selected = activeTab == LobbyTab.SHOP,
                         onClick = { onSelectTab(LobbyTab.SHOP) },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(if (activeTab == LobbyTab.SHOP) 1.38f else 1f),
                     )
-                    LobbyNavItem(
+                    ClashNavButton(
                         tab = LobbyTab.HOME,
                         selected = activeTab == LobbyTab.HOME,
                         onClick = { onSelectTab(LobbyTab.HOME) },
-                        modifier = Modifier.weight(1.2f),
+                        modifier = Modifier.weight(if (activeTab == LobbyTab.HOME) 1.48f else 1f),
                     )
-                    LobbyNavItem(
+                    ClashNavButton(
                         tab = LobbyTab.CLIMB,
                         selected = activeTab == LobbyTab.CLIMB,
                         onClick = { onSelectTab(LobbyTab.CLIMB) },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(if (activeTab == LobbyTab.CLIMB) 1.38f else 1f),
                     )
                 }
             }
         },
-        content = content,
-    )
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clashDiamondBackdrop(),
+        ) {
+            HorizontalPager(
+                state = pagerState,
+                beyondViewportPageCount = 1,
+                modifier = Modifier.fillMaxSize(),
+            ) { page ->
+                pageContent(page, innerPadding)
+            }
+        }
+    }
 }
 
 @Composable
-private fun LobbyNavItem(
+private fun ClashNavButton(
     tab: LobbyTab,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val bgBrush = if (selected) {
-        Brush.verticalGradient(
-            if (tab == LobbyTab.HOME) listOf(ArenaPalette.CrimsonBright, ArenaPalette.Crimson)
-            else listOf(Color(0xFF33384A), Color(0xFF232632)),
-        )
+        Brush.verticalGradient(listOf(Color(0xFF39699E), Color(0xFF20426B)))
     } else {
-        Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
+        Brush.verticalGradient(listOf(Color(0xFF152C47), Color(0xFF0E2036)))
     }
-    val borderColor = when {
-        selected && tab == LobbyTab.HOME -> ArenaPalette.Gold
-        selected -> ArenaPalette.CrimsonBright
+    val topAccent = when {
+        selected && tab == LobbyTab.HOME -> ArenaPalette.GoldBright
+        selected && tab == LobbyTab.SHOP -> ArenaPalette.CyanUv
+        selected && tab == LobbyTab.CLIMB -> ArenaPalette.CrimsonBright
         else -> Color.Transparent
     }
-    val contentColor = if (selected) ArenaPalette.White else ArenaPalette.TextMuted
+    val iconColor = if (selected) ArenaPalette.GoldBright else ArenaPalette.TextMuted
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
         modifier = modifier
-            .height(54.dp)
+            .height(if (selected) 58.dp else 50.dp)
             .clip(RoundedCornerShape(12.dp))
+            .background(if (selected) ArenaPalette.OutlineDark else Color.Transparent)
+            .padding(if (selected) 2.dp else 0.dp)
+            .clip(RoundedCornerShape(10.dp))
             .background(bgBrush)
-            .then(
-                if (selected) Modifier.background(Color.Transparent) else Modifier,
-            )
-            .clickable(onClick = onClick)
-            .padding(vertical = 4.dp),
+            .clickable(onClick = onClick),
     ) {
-        when (tab) {
-            LobbyTab.SHOP -> NavIconShop(contentColor, size = 21.dp)
-            LobbyTab.HOME -> NavIconPlay(if (selected) ArenaPalette.GoldLight else contentColor, size = 22.dp)
-            LobbyTab.CLIMB -> NavIconClimb(contentColor, size = 21.dp)
-        }
-        Spacer(modifier = Modifier.height(3.dp))
-        Text(
-            text = tab.label,
-            color = contentColor,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.ExtraBold,
-            letterSpacing = 0.8.sp,
-        )
         if (selected) {
-            Spacer(modifier = Modifier.height(2.dp))
             Box(
                 modifier = Modifier
-                    .width(24.dp)
+                    .fillMaxWidth(0.55f)
                     .height(2.5.dp)
-                    .background(borderColor, RoundedCornerShape(2.dp)),
+                    .background(topAccent, RoundedCornerShape(2.dp)),
             )
+            Spacer(modifier = Modifier.height(3.dp))
         }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            if (selected && tab != LobbyTab.SHOP) {
+                Text("‹", color = Color(0xAAFFFFFF), fontSize = 14.sp, fontWeight = FontWeight.Black)
+            }
+            when (tab) {
+                LobbyTab.SHOP -> NavIconShop(iconColor, size = if (selected) 23.dp else 20.dp)
+                LobbyTab.HOME -> NavIconPlay(iconColor, size = if (selected) 24.dp else 20.dp)
+                LobbyTab.CLIMB -> NavIconClimb(iconColor, size = if (selected) 23.dp else 20.dp)
+            }
+            if (selected && tab != LobbyTab.CLIMB) {
+                Text("›", color = Color(0xAAFFFFFF), fontSize = 14.sp, fontWeight = FontWeight.Black)
+            }
+        }
+        Spacer(modifier = Modifier.height(2.dp))
+        OutlinedArcadeText(
+            text = tab.label,
+            fontSize = if (selected) 11.sp else 9.sp,
+            fillColor = if (selected) ArenaPalette.White else ArenaPalette.TextSecondary,
+            strokeWidthPx = if (selected) 5f else 3f,
+            letterSpacing = 0.5.sp,
+        )
     }
 }

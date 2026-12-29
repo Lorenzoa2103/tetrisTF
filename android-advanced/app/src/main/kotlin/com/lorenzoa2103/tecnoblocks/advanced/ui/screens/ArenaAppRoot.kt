@@ -1,11 +1,13 @@
 package com.lorenzoa2103.tecnoblocks.advanced.ui.screens
 
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
@@ -16,6 +18,8 @@ import com.lorenzoa2103.tecnoblocks.advanced.data.PlayerProfileRepository
 import com.lorenzoa2103.tecnoblocks.advanced.engine.GameMode
 import com.lorenzoa2103.tecnoblocks.advanced.model.CampaignLevels
 import com.lorenzoa2103.tecnoblocks.advanced.model.PurchaseResult
+import com.lorenzoa2103.tecnoblocks.advanced.model.ShopCategory
+import kotlinx.coroutines.launch
 
 @Composable
 fun ArenaAppRoot(
@@ -23,6 +27,7 @@ fun ArenaAppRoot(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val scope = rememberCoroutineScope()
 
     val repo = remember { PlayerProfileRepository(context) }
     val progress by repo.state.collectAsState()
@@ -30,7 +35,8 @@ fun ArenaAppRoot(
     var musicEnabled by remember { mutableStateOf(repo.musicEnabled) }
     var sfxEnabled by remember { mutableStateOf(repo.sfxEnabled) }
     var hapticsEnabled by remember { mutableStateOf(repo.hapticsEnabled) }
-    var activeTab by remember { mutableStateOf(LobbyTab.HOME) }
+    val pagerState = rememberPagerState(initialPage = LobbyTab.HOME.pageIndex, pageCount = { 3 })
+    var shopCategory by remember { mutableStateOf(ShopCategory.SPAWNER) }
     var activeGameMode by remember { mutableStateOf<GameMode?>(null) }
     var showHomeSettings by remember { mutableStateOf(false) }
 
@@ -101,36 +107,28 @@ fun ArenaAppRoot(
             onNextLevel = { nextLvl -> activeGameMode = GameMode.Campaign(nextLvl) },
             onReturnHome = {
                 activeGameMode = null
+                soundManager.setComboIntensity(0)
                 soundManager.setDucked(true)
             },
             onExitApp = exitCleanly,
         )
     } else {
         soundManager.setDucked(true)
+        soundManager.setComboIntensity(0)
         ClashLobbyShell(
-            activeTab = activeTab,
-            onSelectTab = { activeTab = it },
+            pagerState = pagerState,
+            onSelectTab = { tab ->
+                scope.launch { pagerState.animateScrollToPage(tab.pageIndex) }
+            },
             progress = progress,
             onOpenSettings = { showHomeSettings = true },
-        ) { innerPadding ->
-            when (activeTab) {
-                LobbyTab.HOME -> HomeArenaScreen(
-                    contentPadding = innerPadding,
-                    progress = progress,
-                    onPlayFreePlay = {
-                        soundManager.setDucked(false)
-                        activeGameMode = GameMode.FreePlay
-                    },
-                    onContinueClimb = { levelNumber ->
-                        soundManager.setDucked(false)
-                        activeGameMode = GameMode.Campaign(CampaignLevels.byNumber(levelNumber))
-                    },
-                    onOpenSettings = { showHomeSettings = true },
-                )
-
+        ) { page, innerPadding ->
+            when (LobbyTab.fromPage(page)) {
                 LobbyTab.SHOP -> ShopScreen(
                     contentPadding = innerPadding,
                     progress = progress,
+                    selectedCategory = shopCategory,
+                    onSelectCategory = { shopCategory = it },
                     onBuySpawner = {
                         if (repo.purchaseSpawner(it) is PurchaseResult.Success) soundManager.playPurchase()
                     },
@@ -152,6 +150,24 @@ fun ArenaAppRoot(
                     onEquipMusic = {
                         repo.equipMusic(it)
                         soundManager.selectTrack(it)
+                    },
+                    onPreviewMusic = { soundManager.selectTrack(it) },
+                )
+
+                LobbyTab.HOME -> HomeArenaScreen(
+                    contentPadding = innerPadding,
+                    progress = progress,
+                    onPlayFreePlay = {
+                        soundManager.setDucked(false)
+                        activeGameMode = GameMode.FreePlay
+                    },
+                    onContinueClimb = { levelNumber ->
+                        soundManager.setDucked(false)
+                        activeGameMode = GameMode.Campaign(CampaignLevels.byNumber(levelNumber))
+                    },
+                    onOpenShopCategory = { cat ->
+                        shopCategory = cat
+                        scope.launch { pagerState.animateScrollToPage(LobbyTab.SHOP.pageIndex) }
                     },
                 )
 

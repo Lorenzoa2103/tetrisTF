@@ -13,12 +13,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,13 +35,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lorenzoa2103.tecnoblocks.advanced.engine.TetrominoShape
 import com.lorenzoa2103.tecnoblocks.advanced.model.ArenaThemeId
 import com.lorenzoa2103.tecnoblocks.advanced.model.CampaignLevels
 import com.lorenzoa2103.tecnoblocks.advanced.model.PlayerProgressState
+import com.lorenzoa2103.tecnoblocks.advanced.model.ShopCategory
 import com.lorenzoa2103.tecnoblocks.advanced.model.SpawnerId
 import com.lorenzoa2103.tecnoblocks.advanced.ui.render.ArenaLayoutMetrics
 import com.lorenzoa2103.tecnoblocks.advanced.ui.render.Point2D
@@ -55,8 +53,11 @@ import com.lorenzoa2103.tecnoblocks.advanced.ui.theme.ArenaPalette
 import kotlin.math.sin
 
 /**
- * Center Clash-Royale-inspired Home screen showcasing a live animated preview
- * of the player's equipped Arena, Spawner machine, and Block Skin.
+ * Clash Royale-inspired Home Arena screen:
+ * - Royal Throne banner / active arena title
+ * - Floating 3D isometric Arena Diorama Pedestal with live animated spawner & skin + progress bar
+ * - Two big glossy 3D Clash buttons side-by-side ("SCALATA!" Gold + "LIBERA!" Cyan)
+ * - Four recessed Loadout Slots below (Machine, Arena, Blocks, Music)
  */
 @Composable
 fun HomeArenaScreen(
@@ -64,7 +65,7 @@ fun HomeArenaScreen(
     progress: PlayerProgressState,
     onPlayFreePlay: () -> Unit,
     onContinueClimb: (Int) -> Unit,
-    onOpenSettings: () -> Unit,
+    onOpenShopCategory: (ShopCategory) -> Unit,
 ) {
     val frontierLevel = progress.highestUnlockedLevel()
     val frontierInfo = CampaignLevels.byNumber(frontierLevel)
@@ -87,7 +88,10 @@ fun HomeArenaScreen(
     val theme = progress.loadout.arena
     val spawner = progress.loadout.spawner
     val skin = progress.loadout.blockSkin
+    val music = progress.loadout.musicTrack
     val colors = arenaColorsFor(theme)
+    val clearedLevels = progress.levelStars.count { it.value >= 1 }
+    val climbFraction = (clearedLevels.toFloat() / CampaignLevels.TOTAL_LEVELS).coerceIn(0f, 1f)
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -95,303 +99,274 @@ fun HomeArenaScreen(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(contentPadding)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
-        // Crown banner when player has conquered Level 18
-        if (progress.isThroneConquered) {
-            Surface(
-                color = Color(0xFF2B1D06),
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.5.dp, ArenaPalette.Gold),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 12.dp),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                ) {
-                    CrownIcon(size = 20.dp)
-                    Spacer(modifier = Modifier.padding(4.dp))
-                    Text(
-                        text = "SIGNORE DELLA FORNACE · TRONO CONQUISTATO",
-                        color = ArenaPalette.GoldLight,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 0.8.sp,
-                    )
-                }
-            }
-        }
-
-        // Title block
-        Text(
-            text = "TECNOBLOCKS ARENA",
-            color = ArenaPalette.White,
-            fontSize = 23.sp,
-            fontWeight = FontWeight.ExtraBold,
-            letterSpacing = 1.4.sp,
-        )
-        Text(
-            text = theme.displayName.uppercase(),
-            color = colors.accentBar,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.2.sp,
-        )
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        // Live animated mini-arena preview card
+        // Crown Pass-style top banner
         Surface(
-            shape = RoundedCornerShape(18.dp),
-            border = BorderStroke(2.dp, colors.cardBorder),
-            color = colors.gridBorder,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(230.dp),
-        ) {
-            Canvas(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clip(RoundedCornerShape(16.dp)),
-            ) {
-                drawArenaBackdrop(
-                    theme = theme,
-                    width = size.width,
-                    height = size.height,
-                    bannerBottom = 0f,
-                    bayTop = size.height * 0.88f,
-                    timeMs = animTimeMs,
-                    lavaPath = lavaPath,
-                )
-
-                val fakeLayout = ArenaLayoutMetrics.calculate(
-                    width = size.width,
-                    height = size.height * 2.2f,
-                    density = density,
-                    topInsetPx = 0f,
-                    bottomInsetPx = 0f,
-                ).copy(
-                    bannerBottom = 4f * density,
-                    gridLeft = size.width * 0.14f,
-                    gridWidth = size.width * 0.72f,
-                    gridTop = size.height * 0.24f,
-                    bayTop = size.height * 0.90f,
-                    blockSize = (size.width * 0.082f),
-                    armBasePoint = Point2D(size.width * 0.82f, 22f * density),
-                    armUpperLength = size.width * 0.28f,
-                    armForeLength = size.width * 0.26f,
-                    armGripperLength = 12f * density,
-                )
-
-                val cycle = ((animTimeMs * 0.00055f) % 1f)
-                val targetX = size.width * (0.5f + 0.18f * sin(animTimeMs * 0.002f))
-                val targetY = size.height * (0.46f + 0.06f * sin(animTimeMs * 0.003f))
-                val pieceIdx = ((animTimeMs / 2800f).toInt()) % TetrominoShape.COUNT
-
-                drawSpawnerMachine(
-                    spawner = spawner,
-                    layout = fakeLayout,
-                    target = Point2D(targetX, targetY),
-                    gripOpen = 0.2f,
-                    isSpawning = true,
-                    spawnProgress = cycle,
-                    timeMs = animTimeMs,
-                    scratchPath = scratchPath,
-                )
-
-                drawSkinnedShapeCentered(
-                    shape = TetrominoShape.MATRICES[pieceIdx],
-                    shapeId = pieceIdx,
-                    centerX = targetX,
-                    centerY = targetY + 18f * density,
-                    blockSize = 22f * density,
-                    skin = skin,
-                    timeMs = animTimeMs,
-                    scratchPath = scratchPath,
-                )
-
-                // Decorative pedestal strip at bottom
-                drawRect(
-                    color = colors.accentBar.copy(alpha = 0.85f),
-                    topLeft = Offset(0f, size.height - 6f * density),
-                    size = Size(size.width, 6f * density),
-                )
-                if (theme == ArenaThemeId.LAVA_THRONE) {
-                    drawRect(
-                        Brush.verticalGradient(listOf(Color.Transparent, Color(0x88FF6D00))),
-                        Offset(0f, size.height - 46f * density),
-                        Size(size.width, 46f * density),
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        // Quick stats row (High Score + Progress)
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            HomeStatCard(
-                label = "RECORD LIBERO",
-                value = progress.highScore.toString(),
-                valueColor = ArenaPalette.GoldLight,
-                modifier = Modifier.weight(1f),
-            )
-            HomeStatCard(
-                label = "SCALATA AL TRONO",
-                value = "LIV. $frontierLevel/${CampaignLevels.TOTAL_LEVELS}",
-                valueColor = ArenaPalette.CyanUv,
-                modifier = Modifier.weight(1f),
-            )
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // Quick equipped loadout summary (tap opens Settings/Loadout sheet)
-        Surface(
-            onClick = onOpenSettings,
-            color = ArenaPalette.CardBg,
             shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.dp, ArenaPalette.CardBorder),
+            border = BorderStroke(2.dp, ArenaPalette.OutlineDark),
+            color = if (progress.isThroneConquered) Color(0xFF4F2B00) else Color(0xFF1A2D46),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.horizontalGradient(
+                            if (progress.isThroneConquered) {
+                                listOf(ArenaPalette.GoldDark, Color(0xFF8C3B00), ArenaPalette.GoldDark)
+                            } else {
+                                listOf(ArenaPalette.Crimson, Color(0xFF561028), Color(0xFF132C4A))
+                            },
+                        ),
+                    )
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
             ) {
+                Surface(
+                    color = ArenaPalette.Gold,
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.5.dp, ArenaPalette.OutlineDark),
+                    modifier = Modifier.size(34.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        CrownIcon(color = Color(0xFF4A2800), size = 22.dp)
+                    }
+                }
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "EQUIPAGGIAMENTO ATTIVO",
-                        color = ArenaPalette.TextMuted,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.8.sp,
-                    )
-                    Text(
-                        text = "${shortSpawner(spawner)} · ${skin.displayName}",
-                        color = ArenaPalette.TextPrimary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = "♪ ${progress.loadout.musicTrack.displayName} (${progress.loadout.musicTrack.bpm} BPM)",
-                        color = ArenaPalette.TextSecondary,
+                    OutlinedArcadeText(
+                        text = if (progress.isThroneConquered) "TRONO CONQUISTATO!" else "ARENA ${frontierInfo.arenaIndex} · ${frontierInfo.arenaTheme.displayName.uppercase()}",
                         fontSize = 11.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        fillColor = ArenaPalette.GoldLight,
+                        strokeWidthPx = 4f,
+                        modifier = Modifier.align(Alignment.Start),
+                    )
+                    Text(
+                        text = if (progress.isThroneConquered) "Set Mitico Signore della Fornace sbloccato" else "Prossima sfida: Liv. $frontierLevel — ${frontierInfo.title}",
+                        color = Color(0xFFE8EEF5),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
                     )
                 }
-                Text(
-                    text = "CAMBIA",
-                    color = ArenaPalette.GoldLight,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                )
             }
         }
 
-        Spacer(modifier = Modifier.height(18.dp))
+        Spacer(modifier = Modifier.height(14.dp))
 
-        // Primary CTA — Free Play
-        Button(
-            onClick = onPlayFreePlay,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = ArenaPalette.Crimson,
-                contentColor = ArenaPalette.White,
-            ),
-            shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(2.dp, ArenaPalette.Gold),
+        // 3D Floating Isometric Diorama Pedestal
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(58.dp),
+                .height(238.dp),
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = "GIOCA PARTITA LIBERA",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 1.sp,
-                )
-                Text(
-                    text = "Infinita · 1 Piastrella ogni 25 pt",
-                    color = ArenaPalette.GoldLight,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
+            // Soft ground shadow under floating pedestal
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth(0.86f)
+                    .height(22.dp)
+                    .background(Color(0x55000000), RoundedCornerShape(50)),
+            )
+
+            // Outer 3D pedestal base slab
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(230.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(ArenaPalette.OutlineDark)
+                    .padding(3.dp),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(19.dp))
+                        .background(Color(0xFF1A2535)),
+                ) {
+                    // Live Animated Arena Showcase
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .clip(RoundedCornerShape(topStart = 19.dp, topEnd = 19.dp)),
+                    ) {
+                        drawArenaBackdrop(
+                            theme = theme,
+                            width = size.width,
+                            height = size.height,
+                            bannerBottom = 0f,
+                            bayTop = size.height * 0.90f,
+                            timeMs = animTimeMs,
+                            lavaPath = lavaPath,
+                        )
+                        val fakeLayout = ArenaLayoutMetrics.calculate(
+                            width = size.width,
+                            height = size.height * 2.2f,
+                            density = density,
+                            topInsetPx = 0f,
+                            bottomInsetPx = 0f,
+                        ).copy(
+                            bannerBottom = 4f * density,
+                            gridLeft = size.width * 0.12f,
+                            gridWidth = size.width * 0.76f,
+                            gridTop = size.height * 0.25f,
+                            bayTop = size.height * 0.92f,
+                            blockSize = size.width * 0.082f,
+                            armBasePoint = Point2D(size.width * 0.80f, 22f * density),
+                            armUpperLength = size.width * 0.28f,
+                            armForeLength = size.width * 0.26f,
+                            armGripperLength = 12f * density,
+                        )
+                        val cycle = ((animTimeMs * 0.00055f) % 1f)
+                        val tx = size.width * (0.5f + 0.17f * sin(animTimeMs * 0.0019f))
+                        val ty = size.height * (0.48f + 0.05f * sin(animTimeMs * 0.0029f))
+                        val pIdx = ((animTimeMs / 2800f).toInt()) % TetrominoShape.COUNT
+
+                        drawSpawnerMachine(spawner, fakeLayout, Point2D(tx, ty), 0.22f, true, cycle, animTimeMs, scratchPath)
+                        drawSkinnedShapeCentered(TetrominoShape.MATRICES[pIdx], pIdx, tx, ty + 18f * density, 22f * density, skin, animTimeMs, scratchPath)
+
+                        if (theme == ArenaThemeId.LAVA_THRONE) {
+                            drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0x88FF6D00))), Offset(0f, size.height - 40f * density), Size(size.width, 40f * density))
+                        }
+                        drawRect(colors.accentBar, Offset(0f, size.height - 4f * density), Size(size.width, 4f * density))
+                    }
+
+                    // Embedded Trophy / Climb progress bar on front lip of pedestal
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(34.dp)
+                            .background(Brush.verticalGradient(listOf(Color(0xFF283A52), Color(0xFF141E2B))))
+                            .padding(horizontal = 12.dp),
+                    ) {
+                        StarGlyph(filled = true, size = 15.dp)
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(12.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(Color(0xFF0A1421)),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(climbFraction.coerceAtLeast(0.05f))
+                                    .height(12.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(Brush.horizontalGradient(listOf(ArenaPalette.CyanUv, ArenaPalette.GoldBright))),
+                            )
+                        }
+                        Text(
+                            text = "$clearedLevels/${CampaignLevels.TOTAL_LEVELS}",
+                            color = ArenaPalette.GoldLight,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Black,
+                        )
+                    }
+                }
             }
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
-        // Secondary CTA — Continue Throne Climb
-        OutlinedButton(
-            onClick = { onContinueClimb(frontierLevel) },
-            border = BorderStroke(1.5.dp, ArenaPalette.CyanUv),
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(50.dp),
+        // TWO BIG SIDE-BY-SIDE 3D CLASH BUTTONS ("Battle" GOLD + "Party!" CYAN)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth(),
         ) {
-            Text(
-                text = "CONTINUA SCALATA · LIV. $frontierLevel (${frontierInfo.title})",
-                color = ArenaPalette.TextPrimary,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.ExtraBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            Clash3DButton(
+                text = "SCALATA!",
+                subtitle = "Liv. $frontierLevel/${CampaignLevels.TOTAL_LEVELS}",
+                style = ClashButtonStyle.GOLD,
+                height = 70.dp,
+                fontSize = 19.sp,
+                onClick = { onContinueClimb(frontierLevel) },
+                modifier = Modifier.weight(1f),
+            )
+            Clash3DButton(
+                text = "LIBERA!",
+                subtitle = "Infinita · +Piastrelle",
+                style = ClashButtonStyle.CYAN,
+                height = 70.dp,
+                fontSize = 19.sp,
+                onClick = onPlayFreePlay,
+                modifier = Modifier.weight(1f),
             )
         }
-    }
-}
 
-@Composable
-private fun HomeStatCard(
-    label: String,
-    value: String,
-    valueColor: Color,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        color = ArenaPalette.CardBg,
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, ArenaPalette.CardBorder),
-        modifier = modifier,
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp),
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // 4 Recessed Loadout Slots (reimagining Clash Royale's 4 Chest Slots)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            modifier = Modifier.fillMaxWidth(),
         ) {
-            Text(
-                text = label,
-                color = ArenaPalette.TextMuted,
-                fontSize = 9.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.6.sp,
-            )
-            Spacer(modifier = Modifier.height(3.dp))
-            Text(
-                text = value,
-                color = valueColor,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.ExtraBold,
-            )
+            LoadoutChestSlot(
+                categoryLabel = "MACCHINA",
+                itemLabel = shortSpawner(spawner),
+                rarityColor = Color(spawner.rarity.colorArgb),
+                onClick = { onOpenShopCategory(ShopCategory.SPAWNER) },
+                modifier = Modifier.weight(1f),
+            ) {
+                SpawnerMiniPreview(spawner, animTimeMs)
+            }
+            LoadoutChestSlot(
+                categoryLabel = "ARENA",
+                itemLabel = shortArena(theme),
+                rarityColor = Color(theme.rarity.colorArgb),
+                onClick = { onOpenShopCategory(ShopCategory.ARENA) },
+                modifier = Modifier.weight(1f),
+            ) {
+                ArenaMiniPreview(theme, animTimeMs)
+            }
+            LoadoutChestSlot(
+                categoryLabel = "PEZZI",
+                itemLabel = shortSkin(skin.displayName),
+                rarityColor = Color(skin.rarity.colorArgb),
+                onClick = { onOpenShopCategory(ShopCategory.BLOCK_SKIN) },
+                modifier = Modifier.weight(1f),
+            ) {
+                SkinMiniPreview(skin, animTimeMs)
+            }
+            LoadoutChestSlot(
+                categoryLabel = "MUSICA",
+                itemLabel = "${music.bpm} BPM",
+                rarityColor = Color(music.rarity.colorArgb),
+                onClick = { onOpenShopCategory(ShopCategory.MUSIC) },
+                modifier = Modifier.weight(1f),
+            ) {
+                MusicMiniPreview(music, animTimeMs)
+            }
         }
+
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = "Scorri a sinistra per lo Shop · a destra per la Scalata al Trono",
+            color = ArenaPalette.TextMuted,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+        )
     }
 }
 
 private fun shortSpawner(spawner: SpawnerId): String = when (spawner) {
     SpawnerId.CLASSIC_ARM -> "Braccio TF"
-    SpawnerId.DIGITAL_PRINTER -> "Stampante Rulli"
+    SpawnerId.DIGITAL_PRINTER -> "Stampante"
     SpawnerId.OVERHEAD_CRANE -> "Carroponte"
-    SpawnerId.CYBER_TWIN_ARM -> "Cyber-Titanio"
-    SpawnerId.HYDRAULIC_PRESS -> "Pressa Vapore"
-    SpawnerId.ROYAL_MAGMA_CLAW -> "Artiglio Magma"
+    SpawnerId.CYBER_TWIN_ARM -> "Cyber-Arm"
+    SpawnerId.HYDRAULIC_PRESS -> "Pressa"
+    SpawnerId.ROYAL_MAGMA_CLAW -> "Magma Claw"
 }
+
+private fun shortArena(arena: ArenaThemeId): String = when (arena) {
+    ArenaThemeId.PALLET_BAY -> "Reparto"
+    ArenaThemeId.DIGITAL_PRINT_LAB -> "Stampa UV"
+    ArenaThemeId.AGV_WAREHOUSE -> "AGV Yard"
+    ArenaThemeId.HOLO_CELL -> "Cella Holo"
+    ArenaThemeId.BLAST_FURNACE -> "Altoforno"
+    ArenaThemeId.LAVA_THRONE -> "Lava 1200°"
+}
+
+private fun shortSkin(name: String): String = name.substringBefore(" ")
