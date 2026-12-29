@@ -12,7 +12,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -41,7 +43,7 @@ private fun IndustrialOverlayCard(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black.copy(alpha = 0.74f))
-            .padding(24.dp),
+            .padding(20.dp),
     ) {
         Surface(
             shape = RoundedCornerShape(16.dp),
@@ -53,7 +55,9 @@ private fun IndustrialOverlayCard(
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(horizontal = 22.dp, vertical = 20.dp),
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 22.dp, vertical = 18.dp),
             ) {
                 Box(
                     modifier = Modifier
@@ -61,16 +65,16 @@ private fun IndustrialOverlayCard(
                         .height(4.dp)
                         .background(accentColor, RoundedCornerShape(2.dp)),
                 )
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(10.dp))
                 Text(
                     text = title,
                     color = TecnoPalette.ValueText,
-                    fontSize = 22.sp,
+                    fontSize = 21.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 1.2.sp,
                     textAlign = TextAlign.Center,
                 )
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(12.dp))
                 content()
             }
         }
@@ -80,7 +84,7 @@ private fun IndustrialOverlayCard(
 @Composable
 private fun GestureLegend() {
     Column(
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
         GestureRow(badge = "◀ ▶", label = "Trascina per spostare")
@@ -111,7 +115,7 @@ private fun GestureRow(
                 fontSize = 11.sp,
                 fontWeight = FontWeight.ExtraBold,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             )
         }
         Text(
@@ -119,6 +123,55 @@ private fun GestureRow(
             color = TecnoPalette.SubtleText,
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
+        )
+    }
+}
+
+@Composable
+private fun SettingToggleRow(
+    label: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(
+            text = label,
+            color = TecnoPalette.ValueText,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = TecnoPalette.ValueText,
+                checkedTrackColor = TecnoPalette.Accent,
+                uncheckedThumbColor = TecnoPalette.SubtleText,
+                uncheckedTrackColor = TecnoPalette.CardBorder,
+            ),
+        )
+    }
+}
+
+@Composable
+private fun ExitAppButton(onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        border = BorderStroke(1.5.dp, TecnoPalette.Accent),
+        shape = RoundedCornerShape(10.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(44.dp),
+    ) {
+        Text(
+            text = "ESCI DALL'APP",
+            color = TecnoPalette.LevelText,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 0.6.sp,
         )
     }
 }
@@ -148,39 +201,37 @@ fun GestureGuideOverlay(
 
 @Composable
 fun PauseOverlay(
+    musicEnabled: Boolean,
+    onToggleMusic: (Boolean) -> Unit,
+    sfxEnabled: Boolean,
+    onToggleSfx: (Boolean) -> Unit,
     hapticsEnabled: Boolean,
     onToggleHaptics: (Boolean) -> Unit,
     onResume: () -> Unit,
     onRestart: () -> Unit,
+    onExitApp: () -> Unit,
 ) {
     IndustrialOverlayCard(title = "PAUSA") {
         GestureLegend()
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(12.dp))
         HorizontalDivider(color = TecnoPalette.Divider)
-        Spacer(modifier = Modifier.height(8.dp))
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(
-                text = "Vibrazione",
-                color = TecnoPalette.ValueText,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Switch(
-                checked = hapticsEnabled,
-                onCheckedChange = onToggleHaptics,
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = TecnoPalette.ValueText,
-                    checkedTrackColor = TecnoPalette.Accent,
-                    uncheckedThumbColor = TecnoPalette.SubtleText,
-                    uncheckedTrackColor = TecnoPalette.CardBorder,
-                ),
-            )
-        }
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(4.dp))
+        SettingToggleRow(
+            label = "Musica",
+            checked = musicEnabled,
+            onCheckedChange = onToggleMusic,
+        )
+        SettingToggleRow(
+            label = "Effetti sonori",
+            checked = sfxEnabled,
+            onCheckedChange = onToggleSfx,
+        )
+        SettingToggleRow(
+            label = "Vibrazione",
+            checked = hapticsEnabled,
+            onCheckedChange = onToggleHaptics,
+        )
+        Spacer(modifier = Modifier.height(10.dp))
         Button(
             onClick = onResume,
             colors = ButtonDefaults.buttonColors(
@@ -205,6 +256,8 @@ fun PauseOverlay(
         ) {
             Text("RICOMINCIA", color = TecnoPalette.SubtleText, fontWeight = FontWeight.Bold)
         }
+        Spacer(modifier = Modifier.height(8.dp))
+        ExitAppButton(onClick = onExitApp)
     }
 }
 
@@ -216,6 +269,7 @@ fun GameOverOverlay(
     level: Int,
     isNewHighScore: Boolean,
     onRestart: () -> Unit,
+    onExitApp: () -> Unit,
 ) {
     IndustrialOverlayCard(
         title = "GAME OVER",
@@ -266,5 +320,7 @@ fun GameOverOverlay(
         ) {
             Text("RIGIOCA", fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
         }
+        Spacer(modifier = Modifier.height(8.dp))
+        ExitAppButton(onClick = onExitApp)
     }
 }

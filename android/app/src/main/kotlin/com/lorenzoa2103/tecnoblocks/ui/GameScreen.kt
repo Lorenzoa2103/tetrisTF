@@ -1,6 +1,7 @@
 package com.lorenzoa2103.tecnoblocks.ui
 
 import android.graphics.BitmapFactory
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
@@ -25,24 +26,42 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.lorenzoa2103.tecnoblocks.R
+import com.lorenzoa2103.tecnoblocks.audio.SoundManager
 import com.lorenzoa2103.tecnoblocks.data.PreferencesRepository
 import com.lorenzoa2103.tecnoblocks.engine.GameEngine
 import com.lorenzoa2103.tecnoblocks.engine.GameEvent
 
 @Composable
-fun GameScreen() {
+fun GameScreen(
+    onExitApp: () -> Unit = {},
+) {
     val context = LocalContext.current
     val view = LocalView.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val density = LocalDensity.current
 
     val prefs = remember { PreferencesRepository(context) }
+    var musicEnabled by remember { mutableStateOf(prefs.musicEnabled) }
+    var sfxEnabled by remember { mutableStateOf(prefs.sfxEnabled) }
     var hapticsEnabled by remember { mutableStateOf(prefs.hapticsEnabled) }
     var showGestureGuide by remember { mutableStateOf(!prefs.hasSeenGestureGuide) }
     var frameTick by remember { mutableLongStateOf(0L) }
 
     val haptics = remember(view) {
         HapticController(view = view, isEnabledProvider = { hapticsEnabled })
+    }
+
+    val soundManager = remember(context) {
+        SoundManager(
+            context = context,
+            initialMusicEnabled = prefs.musicEnabled,
+            initialSfxEnabled = prefs.sfxEnabled,
+        )
+    }
+
+    val exitCleanly: () -> Unit = {
+        soundManager.release()
+        onExitApp()
     }
 
     val engine = remember {
@@ -53,6 +72,7 @@ fun GameScreen() {
                     prefs.highScore = event.score
                 }
                 haptics.onEvent(event)
+                soundManager.playEvent(event)
             },
         ).also { created ->
             if (!prefs.hasSeenGestureGuide) {
@@ -63,6 +83,11 @@ fun GameScreen() {
 
     val logoBitmap = remember(context) {
         BitmapFactory.decodeResource(context.resources, R.drawable.tf_logo).asImageBitmap()
+    }
+
+    // Back press pauses during active play (giving access to Exit App), or resumes from pause
+    BackHandler(enabled = !showGestureGuide && !engine.isGameOver) {
+        engine.togglePause()
     }
 
     // 60fps simulation loop with 50ms frame clamp to prevent jumps after resume
@@ -80,15 +105,27 @@ fun GameScreen() {
         }
     }
 
-    // Auto-pause when the app leaves the foreground
-    DisposableEffect(lifecycleOwner, engine) {
+    // Auto-pause gameplay & background/resume BGM cleanly with activity lifecycle
+    DisposableEffect(lifecycleOwner, engine, soundManager) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_PAUSE && !engine.isGameOver) {
-                engine.setPaused(true)
+            when (event) {
+                Lifecycle.Event.ON_PAUSE -> {
+                    if (!engine.isGameOver) {
+                        engine.setPaused(true)
+                    }
+                    soundManager.onAppBackground()
+                }
+                Lifecycle.Event.ON_RESUME -> {
+                    soundManager.onAppForeground()
+                }
+                else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            soundManager.release()
+        }
     }
 
     val safeInsets = WindowInsets.safeDrawing.asPaddingValues()
@@ -135,9 +172,14 @@ fun GameScreen() {
             modifier = gestureModifier,
         )
 
-        // Read frameTick so overlays react immediately to state transitions from the game loop
+        // Read frameTick so overlays and BGM ducking react immediately to engine state transitions
         @Suppress("UNUSED_EXPRESSION")
         frameTick
+
+        val isOverlayShown = showGestureGuide || engine.isPaused || engine.isGameOver
+        LaunchedEffect(isOverlayShown) {
+            soundManager.setDucked(isOverlayShown)
+        }
 
         when {
             showGestureGuide -> GestureGuideOverlay(
@@ -154,8 +196,21 @@ fun GameScreen() {
                 level = engine.level,
                 isNewHighScore = engine.isNewHighScore,
                 onRestart = { engine.restart() },
+                onExitApp = exitCleanly,
             )
             engine.isPaused -> PauseOverlay(
+                musicEnabled = musicEnabled,
+                onToggleMusic = { enabled ->
+                    musicEnabled = enabled
+                    prefs.musicEnabled = enabled
+                    soundManager.setMusicEnabled(enabled)
+                },
+                sfxEnabled = sfxEnabled,
+                onToggleSfx = { enabled ->
+                    sfxEnabled = enabled
+                    prefs.sfxEnabled = enabled
+                    soundManager.setSfxEnabled(enabled)
+                },
                 hapticsEnabled = hapticsEnabled,
                 onToggleHaptics = { enabled ->
                     hapticsEnabled = enabled
@@ -163,6 +218,7 @@ fun GameScreen() {
                 },
                 onResume = { engine.setPaused(false) },
                 onRestart = { engine.restart() },
+                onExitApp = exitCleanly,
             )
         }
     }

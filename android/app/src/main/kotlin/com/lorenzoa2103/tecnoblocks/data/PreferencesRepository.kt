@@ -4,7 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 
 /**
- * Lightweight SharedPreferences storage for local high score, haptics preference,
+ * Lightweight SharedPreferences storage for local high score, audio/haptics preferences,
  * and first-launch gesture onboarding state.
  */
 class PreferencesRepository(context: Context) {
@@ -23,6 +23,18 @@ class PreferencesRepository(context: Context) {
             prefs.edit().putBoolean(KEY_HAPTICS_ENABLED, value).apply()
         }
 
+    var musicEnabled: Boolean
+        get() = prefs.getBoolean(KEY_MUSIC_ENABLED, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_MUSIC_ENABLED, value).apply()
+        }
+
+    var sfxEnabled: Boolean
+        get() = prefs.getBoolean(KEY_SFX_ENABLED, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_SFX_ENABLED, value).apply()
+        }
+
     var hasSeenGestureGuide: Boolean
         get() = prefs.getBoolean(KEY_HAS_SEEN_GUIDE, false)
         set(value) {
@@ -33,6 +45,8 @@ class PreferencesRepository(context: Context) {
         private const val PREFS_NAME = "tecnoblocks_prefs"
         private const val KEY_HIGH_SCORE = "high_score"
         private const val KEY_HAPTICS_ENABLED = "haptics_enabled"
+        private const val KEY_MUSIC_ENABLED = "music_enabled"
+        private const val KEY_SFX_ENABLED = "sfx_enabled"
         private const val KEY_HAS_SEEN_GUIDE = "has_seen_gesture_guide"
     }
 }

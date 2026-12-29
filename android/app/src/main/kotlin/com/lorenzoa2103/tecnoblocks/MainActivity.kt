@@ -18,7 +18,11 @@ class MainActivity : ComponentActivity() {
         )
         setContent {
             TecnoBlocksTheme(darkTheme = true, dynamicColor = false) {
-                GameScreen()
+                GameScreen(
+                    onExitApp = {
+                        finishAndRemoveTask()
+                    },
+                )
             }
         }
     }
