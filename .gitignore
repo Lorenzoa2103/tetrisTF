@@ -219,3 +219,13 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Android project & signing secrets
+android/keystore.properties
+android/local.properties
+android/.gradle/
+android/build/
+android/app/build/
+*.jks
+*.keystore
+.idea/
